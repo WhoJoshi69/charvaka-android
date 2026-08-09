@@ -1,0 +1,91 @@
+import { ActivityIndicator, Pressable, StyleSheet, Text, type PressableProps, type ViewStyle } from "react-native";
+
+import { colors, radius, spacing } from "@/constants/theme";
+
+export type ButtonVariant = "default" | "secondary" | "ghost" | "destructive";
+export type ButtonSize = "default" | "sm" | "lg" | "icon";
+
+type Props = PressableProps & {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  rounded?: boolean;
+  loading?: boolean;
+  style?: ViewStyle | ViewStyle[];
+  textStyle?: object;
+  children?: React.ReactNode;
+};
+
+export function Button({
+  variant = "default",
+  size = "default",
+  rounded = false,
+  loading = false,
+  style,
+  textStyle,
+  children,
+  disabled,
+  ...rest
+}: Props) {
+  const isTextChild = typeof children === "string";
+
+  return (
+    <Pressable
+      disabled={disabled || loading}
+      style={({ pressed }) => [
+        styles.base,
+        variantStyles[variant],
+        sizeStyles[size],
+        rounded && { borderRadius: radius.full },
+        pressed && styles.pressed,
+        (disabled || loading) && styles.disabled,
+        style,
+      ]}
+      {...rest}
+    >
+      {loading ? (
+        <ActivityIndicator size="small" color={variant === "default" ? colors.primaryForeground : colors.foreground} />
+      ) : isTextChild ? (
+        <Text style={[styles.text, variantTextStyles[variant], textStyle]}>{children}</Text>
+      ) : (
+        children
+      )}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  base: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing[2],
+    borderRadius: radius.md,
+  },
+  pressed: { opacity: 0.8 },
+  disabled: { opacity: 0.4 },
+  text: {
+    fontFamily: "Sora_600SemiBold",
+    fontSize: 14,
+  },
+});
+
+const variantStyles = StyleSheet.create({
+  default: { backgroundColor: colors.primary },
+  secondary: { backgroundColor: colors.secondary },
+  ghost: { backgroundColor: "transparent" },
+  destructive: { backgroundColor: colors.destructive },
+});
+
+const variantTextStyles = StyleSheet.create({
+  default: { color: colors.primaryForeground },
+  secondary: { color: colors.secondaryForeground },
+  ghost: { color: colors.foreground },
+  destructive: { color: colors.destructiveForeground },
+});
+
+const sizeStyles = StyleSheet.create({
+  default: { paddingHorizontal: spacing[4], paddingVertical: spacing[2.5] },
+  sm: { paddingHorizontal: spacing[3], paddingVertical: spacing[1.5] },
+  lg: { paddingHorizontal: spacing[6], paddingVertical: spacing[3] },
+  icon: { width: 36, height: 36, paddingHorizontal: 0, paddingVertical: 0 },
+});

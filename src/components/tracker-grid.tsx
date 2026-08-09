@@ -1,0 +1,316 @@
+import { useMemo, useState } from "react";
+import { useRouter } from "expo-router";
+import { useQuery } from "@tanstack/react-query";
+import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Trash2 } from "lucide-react-native";
+
+import { MediaCard, MediaCardSkeleton } from "@/components/media-card";
+import { ActionSheet, ActionSheetItem } from "@/components/ui/action-sheet";
+import { Button } from "@/components/ui/button";
+import { ThemedText } from "@/components/ui/themed-text";
+import { colors, radius, spacing } from "@/constants/theme";
+import { getMovie, getTv, type TmdbItem } from "@/lib/tmdb";
+import { useTrackerActions, type TrackerRow } from "@/lib/tracker";
+
+function useRowItem(row: TrackerRow) {
+  const isMovie = row.mediaType === "movie";
+  const id = row.mediaType === "episode" ? (row.tmdbShowId ?? row.tmdbId) : row.tmdbId;
+  return useQuery({
+    queryKey: ["detail", isMovie ? "movie" : "tv", id],
+    queryFn: () => (isMovie ? getMovie(id) : getTv(id)),
+    staleTime: Infinity,
+    retry: 1,
+  });
+}
+
+function daysUntil(releaseDate: string | null) {
+  if (!releaseDate) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const target = new Date(releaseDate);
+  target.setHours(0, 0, 0, 0);
+  const diff = Math.round((target.getTime() - today.getTime()) / 864e5);
+  return diff > 0 ? diff : null;
+}
+
+function TrackerCard({ row, listName, width }: { row: TrackerRow; listName: string; width: number }) {
+  const { data, isLoading } = useRowItem(row);
+  const { remove } = useTrackerActions();
+  const kind = row.mediaType === "movie" ? "movie" : "tv";
+  const daysToGo = daysUntil(row.releaseDate);
+
+  if (isLoading) return <MediaCardSkeleton width={width} />;
+  if (!data)
+    return (
+      <View style={[styles.fallback, { width, height: width * 1.5 }]}>
+        <ThemedText variant="muted" style={{ textAlign: "center" }}>
+          {row.title}
+        </ThemedText>
+      </View>
+    );
+
+  return (
+    <View>
+      <MediaCard item={data as TmdbItem} kind={kind} width={width} />
+      {row.mediaType === "episode" ? (
+        <View style={styles.episodeBadge}>
+          <ThemedText style={styles.episodeBadgeText}>
+            S{row.seasonNumber}E{row.episodeNumber}
+          </ThemedText>
+        </View>
+      ) : null}
+      {daysToGo ? (
+        <View style={styles.daysBadge}>
+          <ThemedText style={styles.daysNumber}>{daysToGo}</ThemedText>
+          <ThemedText style={styles.daysLabel}>Days</ThemedText>
+        </View>
+      ) : null}
+      <Pressable
+        style={styles.removeButton}
+        onPress={() => remove.mutate({ listName, tmdbId: row.tmdbId, mediaType: row.mediaType ?? undefined })}
+      >
+        <Trash2 size={14} color={colors.foreground} />
+      </Pressable>
+    </View>
+  );
+}
+
+const PAGE_SIZE = 24;
+
+const SORT_OPTIONS = [
+  { value: "added-desc", label: "Recently added" },
+  { value: "added-asc", label: "Oldest added" },
+  { value: "title-asc", label: "Title (A–Z)" },
+  { value: "title-desc", label: "Title (Z–A)" },
+  { value: "release-desc", label: "Release date (newest)" },
+  { value: "release-asc", label: "Release date (oldest)" },
+  { value: "rating-desc", label: "Rating (highest)" },
+  { value: "rating-asc", label: "Rating (lowest)" },
+] as const;
+
+type SortValue = (typeof SORT_OPTIONS)[number]["value"];
+
+const RELEASE_OPTIONS = [
+  { value: "all", label: "All" },
+  { value: "released", label: "Released" },
+  { value: "unreleased", label: "Unreleased" },
+] as const;
+
+function isReleased(row: TrackerRow) {
+  if (!row.releaseDate) return true;
+  return new Date(row.releaseDate).getTime() <= Date.now();
+}
+
+export function TrackerGrid({
+  rows,
+  listName,
+  empty,
+}: {
+  rows: TrackerRow[];
+  listName: string;
+  empty?: string;
+}) {
+  const router = useRouter();
+  const { width: windowWidth } = useWindowDimensions();
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [releaseFilter, setReleaseFilter] = useState<(typeof RELEASE_OPTIONS)[number]["value"]>("all");
+  const [sort, setSort] = useState<SortValue>("added-desc");
+  const [sortSheetOpen, setSortSheetOpen] = useState(false);
+  const [releaseSheetOpen, setReleaseSheetOpen] = useState(false);
+
+  const numColumns = windowWidth >= 700 ? 4 : 2;
+  const gap = spacing[4];
+  const cardWidth = (windowWidth - spacing[4] * 2 - gap * (numColumns - 1)) / numColumns;
+
+  const filteredRows = useMemo(() => {
+    if (releaseFilter === "released") return rows.filter((row) => isReleased(row));
+    if (releaseFilter === "unreleased") return rows.filter((row) => !isReleased(row));
+    return rows;
+  }, [rows, releaseFilter]);
+
+  const sortedRows = useMemo(() => {
+    const out = [...filteredRows];
+    const rating = (row: TrackerRow) => row.tmdbRating ?? 0;
+    const release = (row: TrackerRow) => row.releaseDate ?? "";
+    const title = (row: TrackerRow) => (row.title ?? "").toLowerCase();
+
+    switch (sort) {
+      case "added-asc":
+        out.sort((a, b) => (a.addedAt ?? "").localeCompare(b.addedAt ?? ""));
+        break;
+      case "title-asc":
+        out.sort((a, b) => title(a).localeCompare(title(b)));
+        break;
+      case "title-desc":
+        out.sort((a, b) => title(b).localeCompare(title(a)));
+        break;
+      case "release-desc":
+        out.sort((a, b) => release(b).localeCompare(release(a)));
+        break;
+      case "release-asc":
+        out.sort((a, b) => release(a).localeCompare(release(b)));
+        break;
+      case "rating-desc":
+        out.sort((a, b) => rating(b) - rating(a));
+        break;
+      case "rating-asc":
+        out.sort((a, b) => rating(a) - rating(b));
+        break;
+      case "added-desc":
+      default:
+        out.sort((a, b) => (b.addedAt ?? "").localeCompare(a.addedAt ?? ""));
+        break;
+    }
+    return out;
+  }, [filteredRows, sort]);
+
+  if (!rows.length)
+    return (
+      <View style={styles.emptyPanel}>
+        <ThemedText variant="muted" style={{ textAlign: "center" }}>
+          {empty ?? "Nothing here yet."}
+        </ThemedText>
+        <Button variant="secondary" rounded onPress={() => router.push("/")}>
+          Discover something to add
+        </Button>
+      </View>
+    );
+
+  const visibleRows = sortedRows.slice(0, visibleCount);
+  const currentSortLabel = SORT_OPTIONS.find((o) => o.value === sort)?.label;
+  const currentReleaseLabel = RELEASE_OPTIONS.find((o) => o.value === releaseFilter)?.label;
+
+  return (
+    <View>
+      <View style={styles.toolbar}>
+        <Pressable style={styles.filterChip} onPress={() => setReleaseSheetOpen(true)}>
+          <ThemedText style={styles.filterChipText}>{currentReleaseLabel}</ThemedText>
+        </Pressable>
+        <Pressable style={styles.filterChip} onPress={() => setSortSheetOpen(true)}>
+          <ThemedText style={styles.filterChipText} numberOfLines={1}>
+            {currentSortLabel}
+          </ThemedText>
+        </Pressable>
+        <ThemedText variant="muted" style={styles.counter}>
+          {sortedRows.length} of {rows.length}
+        </ThemedText>
+      </View>
+
+      {sortedRows.length === 0 ? (
+        <View style={styles.emptyPanel}>
+          <ThemedText variant="muted">No titles match these filters.</ThemedText>
+        </View>
+      ) : (
+        <FlatList
+          data={visibleRows}
+          key={numColumns}
+          numColumns={numColumns}
+          keyExtractor={(row) => `${row.listName}-${row.tmdbId}-${row.mediaType}`}
+          columnWrapperStyle={{ gap, paddingHorizontal: spacing[4] }}
+          ItemSeparatorComponent={() => <View style={{ height: gap }} />}
+          onEndReachedThreshold={0.6}
+          onEndReached={() => setVisibleCount((c) => Math.min(c + PAGE_SIZE, sortedRows.length))}
+          renderItem={({ item }) => <TrackerCard row={item} listName={listName} width={cardWidth} />}
+        />
+      )}
+
+      <ActionSheet open={releaseSheetOpen} onOpenChange={setReleaseSheetOpen}>
+        {RELEASE_OPTIONS.map((o) => (
+          <ActionSheetItem
+            key={o.value}
+            onPress={() => {
+              setReleaseFilter(o.value);
+              setReleaseSheetOpen(false);
+            }}
+          >
+            <ThemedText>{o.label}</ThemedText>
+          </ActionSheetItem>
+        ))}
+      </ActionSheet>
+
+      <ActionSheet open={sortSheetOpen} onOpenChange={setSortSheetOpen}>
+        {SORT_OPTIONS.map((o) => (
+          <ActionSheetItem
+            key={o.value}
+            onPress={() => {
+              setSort(o.value);
+              setSortSheetOpen(false);
+            }}
+          >
+            <ThemedText>{o.label}</ThemedText>
+          </ActionSheetItem>
+        ))}
+      </ActionSheet>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  toolbar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing[2],
+    paddingHorizontal: spacing[4],
+    marginBottom: spacing[4],
+  },
+  filterChip: {
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing[3],
+    paddingVertical: spacing[1.5],
+    maxWidth: 150,
+  },
+  filterChipText: { fontSize: 12, fontFamily: "Sora_500Medium" },
+  counter: { marginLeft: "auto", fontSize: 12 },
+  emptyPanel: {
+    alignItems: "center",
+    gap: spacing[3],
+    paddingVertical: spacing[16],
+    paddingHorizontal: spacing[6],
+    marginHorizontal: spacing[4],
+    borderRadius: radius.xl,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  fallback: {
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing[3],
+  },
+  episodeBadge: {
+    position: "absolute",
+    left: spacing[2],
+    top: spacing[2],
+    backgroundColor: "rgba(4,4,5,0.85)",
+    borderRadius: radius.full,
+    paddingHorizontal: spacing[2],
+    paddingVertical: 2,
+  },
+  episodeBadgeText: { fontSize: 10, fontFamily: "Sora_600SemiBold" },
+  daysBadge: {
+    position: "absolute",
+    right: spacing[2],
+    top: spacing[2],
+    alignItems: "flex-end",
+  },
+  daysNumber: { fontSize: 18, fontFamily: "Sora_700Bold", color: "#fff" },
+  daysLabel: { fontSize: 9, fontFamily: "Sora_600SemiBold", color: "#fff", textTransform: "uppercase" },
+  removeButton: {
+    position: "absolute",
+    right: spacing[2],
+    top: spacing[2],
+    width: 30,
+    height: 30,
+    borderRadius: radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(4,4,5,0.85)",
+  },
+});

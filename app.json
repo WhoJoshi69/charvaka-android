@@ -1,18 +1,21 @@
 {
   "expo": {
-    "name": "charvaka-mobile",
+    "name": "Charvaka",
     "slug": "charvaka-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "charvakamobile",
-    "userInterfaceStyle": "automatic",
+    "scheme": "charvaka",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#040405",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "com.charvaka.app"
     },
     "android": {
+      "package": "com.charvaka.app",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#040405",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -37,6 +40,13 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "9f8b7344-f015-4e13-bd8a-a32d8656e320"
+      }
+    },
+    "owner": "whojoshi"
   }
 }

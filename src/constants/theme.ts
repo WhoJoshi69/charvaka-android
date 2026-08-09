@@ -1,65 +1,101 @@
-/**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
- */
+// Single fixed dark theme, ported from cine-chaser-82's src/styles.css OKLCH tokens
+// converted to sRGB hex/rgba so React Native StyleSheet can consume them directly.
 
-import '@/global.css';
-
-import { Platform } from 'react-native';
-
-export const Colors = {
-  light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
-  },
-  dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
-  },
+export const colors = {
+  background: "#040405",
+  foreground: "#f5f5f6",
+  surface: "#0c0c0e",
+  surface2: "#161619",
+  card: "#0c0c0e",
+  cardForeground: "#f5f5f6",
+  popover: "#0f0f12",
+  popoverForeground: "#f5f5f6",
+  primary: "#84d2ff",
+  primaryForeground: "#050f15",
+  secondary: "#1f1f22",
+  secondaryForeground: "#f5f5f6",
+  muted: "#1a1a1d",
+  mutedForeground: "#97989d",
+  accent: "#232428",
+  accentForeground: "#f8f8fa",
+  destructive: "#ee343b",
+  destructiveForeground: "#f8f8fa",
+  border: "rgba(255,255,255,0.09)",
+  input: "rgba(255,255,255,0.12)",
+  ring: "rgba(132,210,255,0.6)",
+  gold: "#f8bd2c",
+  teal: "#2bd2c2",
+  chart1: "#f8bd2c",
+  chart2: "#2bd2c2",
+  chart3: "#f66c6d",
+  chart4: "#6bc670",
+  chart5: "#aa8dde",
+  sidebar: "#09090b",
+  shadowGlow: "rgba(132,210,255,0.45)",
+  shimmerHighlight: "rgba(255,255,255,0.07)",
 } as const;
 
-export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
+export const gradients = {
+  gold: ["#f9d460", "#f89700"] as const,
+  // fade under hero backdrops: solid background fading to transparent
+  fade: ["transparent", colors.background] as const,
+  // darkens the bottom of poster cards
+  card: ["transparent", "rgba(2,2,2,0.95)"] as const,
+};
 
-export const Fonts = Platform.select({
-  ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
-    sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
-    serif: 'ui-serif',
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
-    rounded: 'ui-rounded',
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
-    mono: 'ui-monospace',
-  },
-  default: {
-    sans: 'normal',
-    serif: 'serif',
-    rounded: 'normal',
-    mono: 'monospace',
-  },
-  web: {
-    sans: 'var(--font-display)',
-    serif: 'var(--font-serif)',
-    rounded: 'var(--font-rounded)',
-    mono: 'var(--font-mono)',
-  },
-});
+export const radius = {
+  sm: 8,
+  md: 10,
+  lg: 12,
+  xl: 16,
+  "2xl": 20,
+  "3xl": 24,
+  full: 999,
+};
 
-export const Spacing = {
-  half: 2,
-  one: 4,
-  two: 8,
-  three: 16,
-  four: 24,
-  five: 32,
-  six: 64,
+export const spacing = {
+  0.5: 2,
+  1: 4,
+  1.5: 6,
+  2: 8,
+  2.5: 10,
+  3: 12,
+  4: 16,
+  5: 20,
+  6: 24,
+  7: 28,
+  8: 32,
+  10: 40,
+  12: 48,
+  14: 56,
+  16: 64,
 } as const;
 
-export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
-export const MaxContentWidth = 800;
+export const fonts = {
+  sans: "Sora_400Regular",
+  sansMedium: "Sora_500Medium",
+  sansSemibold: "Sora_600SemiBold",
+  sansBold: "Sora_700Bold",
+  display: "BebasNeue_400Regular",
+};
+
+// approximates cubic-bezier(0.22, 1, 0.36, 1) — a fast-out, gentle-settle ease
+export const easeRise = [0.22, 1, 0.36, 1] as const;
+export const RISE_DURATION_MS = 500;
+export const riseDelay = (index: number) => Math.min(index, 12) * 45;
+
+export const shadowGlow = {
+  shadowColor: colors.primary,
+  shadowOffset: { width: 0, height: 10 },
+  shadowOpacity: 0.45,
+  shadowRadius: 20,
+  elevation: 10,
+};
+
+export const shadowElevated = {
+  shadowColor: "#000000",
+  shadowOffset: { width: 0, height: 14 },
+  shadowOpacity: 0.9,
+  shadowRadius: 28,
+  elevation: 16,
+};

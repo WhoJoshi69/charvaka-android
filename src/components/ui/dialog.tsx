@@ -45,9 +45,7 @@ const styles = StyleSheet.create({
   contentWrap: { width: "100%", maxWidth: 380 },
   content: {
     backgroundColor: colors.popover,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius["2xl"],
     padding: spacing[5],
     gap: spacing[4],
   },

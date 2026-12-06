@@ -48,10 +48,8 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: colors.popover,
-    borderTopLeftRadius: radius["2xl"],
-    borderTopRightRadius: radius["2xl"],
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderTopLeftRadius: radius["3xl"],
+    borderTopRightRadius: radius["3xl"],
     paddingBottom: spacing[8],
     paddingTop: spacing[2],
     maxHeight: "75%",
@@ -61,7 +59,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 4,
     borderRadius: radius.full,
-    backgroundColor: colors.border,
+    backgroundColor: colors.surface2,
     marginVertical: spacing[2],
   },
   item: {

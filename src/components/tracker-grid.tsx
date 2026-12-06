@@ -8,7 +8,7 @@ import { MediaCard, MediaCardSkeleton } from "@/components/media-card";
 import { ActionSheet, ActionSheetItem } from "@/components/ui/action-sheet";
 import { Button } from "@/components/ui/button";
 import { ThemedText } from "@/components/ui/themed-text";
-import { colors, radius, spacing } from "@/constants/theme";
+import { colors, radius, spacing, TAB_BAR_CLEARANCE } from "@/constants/theme";
 import { getMovie, getTv, type TmdbItem } from "@/lib/tmdb";
 import { useTrackerActions, type TrackerRow } from "@/lib/tracker";
 
@@ -33,7 +33,17 @@ function daysUntil(releaseDate: string | null) {
   return diff > 0 ? diff : null;
 }
 
-function TrackerCard({ row, listName, width }: { row: TrackerRow; listName: string; width: number }) {
+export function TrackerCard({
+  row,
+  listName,
+  width,
+  removable = true,
+}: {
+  row: TrackerRow;
+  listName: string;
+  width: number;
+  removable?: boolean;
+}) {
   const { data, isLoading } = useRowItem(row);
   const { remove } = useTrackerActions();
   const kind = row.mediaType === "movie" ? "movie" : "tv";
@@ -65,12 +75,14 @@ function TrackerCard({ row, listName, width }: { row: TrackerRow; listName: stri
           <ThemedText style={styles.daysLabel}>Days</ThemedText>
         </View>
       ) : null}
-      <Pressable
-        style={styles.removeButton}
-        onPress={() => remove.mutate({ listName, tmdbId: row.tmdbId, mediaType: row.mediaType ?? undefined })}
-      >
-        <Trash2 size={14} color={colors.foreground} />
-      </Pressable>
+      {removable ? (
+        <Pressable
+          style={[styles.removeButton, { top: width * 1.5 - 42 }]}
+          onPress={() => remove.mutate({ listName, tmdbId: row.tmdbId, mediaType: row.mediaType ?? undefined })}
+        >
+          <Trash2 size={15} color={colors.foreground} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -118,8 +130,8 @@ export function TrackerGrid({
   const [sortSheetOpen, setSortSheetOpen] = useState(false);
   const [releaseSheetOpen, setReleaseSheetOpen] = useState(false);
 
-  const numColumns = windowWidth >= 700 ? 4 : 2;
-  const gap = spacing[4];
+  const numColumns = windowWidth >= 700 ? 5 : 3;
+  const gap = spacing[3];
   const cardWidth = (windowWidth - spacing[4] * 2 - gap * (numColumns - 1)) / numColumns;
 
   const filteredRows = useMemo(() => {
@@ -208,6 +220,7 @@ export function TrackerGrid({
           keyExtractor={(row) => `${row.listName}-${row.tmdbId}-${row.mediaType}`}
           columnWrapperStyle={{ gap, paddingHorizontal: spacing[4] }}
           ItemSeparatorComponent={() => <View style={{ height: gap }} />}
+          contentContainerStyle={{ paddingBottom: TAB_BAR_CLEARANCE }}
           onEndReachedThreshold={0.6}
           onEndReached={() => setVisibleCount((c) => Math.min(c + PAGE_SIZE, sortedRows.length))}
           renderItem={({ item }) => <TrackerCard row={item} listName={listName} width={cardWidth} />}
@@ -255,62 +268,63 @@ const styles = StyleSheet.create({
   },
   filterChip: {
     borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    paddingHorizontal: spacing[3],
-    paddingVertical: spacing[1.5],
-    maxWidth: 150,
+    backgroundColor: colors.card,
+    paddingHorizontal: spacing[4],
+    paddingVertical: spacing[2],
+    maxWidth: 170,
   },
-  filterChipText: { fontSize: 12, fontFamily: "Sora_500Medium" },
-  counter: { marginLeft: "auto", fontSize: 12 },
+  filterChipText: { fontSize: 14, fontFamily: "Roboto_500Medium" },
+  counter: { marginLeft: "auto", fontSize: 14 },
   emptyPanel: {
     alignItems: "center",
     gap: spacing[3],
     paddingVertical: spacing[16],
     paddingHorizontal: spacing[6],
     marginHorizontal: spacing[4],
-    borderRadius: radius.xl,
+    borderRadius: radius["2xl"],
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   fallback: {
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.card,
     padding: spacing[3],
   },
   episodeBadge: {
     position: "absolute",
     left: spacing[2],
     top: spacing[2],
-    backgroundColor: "rgba(4,4,5,0.85)",
-    borderRadius: radius.full,
-    paddingHorizontal: spacing[2],
-    paddingVertical: 2,
+    backgroundColor: "rgba(21,25,31,0.8)",
+    borderRadius: radius.md,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
   },
-  episodeBadgeText: { fontSize: 10, fontFamily: "Sora_600SemiBold" },
+  episodeBadgeText: { fontSize: 12, fontFamily: "Roboto_700Bold", color: colors.primary },
   daysBadge: {
     position: "absolute",
-    right: spacing[2],
-    top: spacing[2],
-    alignItems: "flex-end",
+    left: spacing[2],
+    top: 38,
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 3,
+    backgroundColor: "rgba(21,25,31,0.85)",
+    borderRadius: radius.md,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
   },
-  daysNumber: { fontSize: 18, fontFamily: "Sora_700Bold", color: "#fff" },
-  daysLabel: { fontSize: 9, fontFamily: "Sora_600SemiBold", color: "#fff", textTransform: "uppercase" },
+  daysNumber: { fontSize: 13, fontFamily: "Roboto_700Bold", color: colors.primary },
+  daysLabel: { fontSize: 12, fontFamily: "Roboto_500Medium", color: colors.primary },
   removeButton: {
     position: "absolute",
-    right: spacing[2],
-    top: spacing[2],
-    width: 30,
-    height: 30,
+    left: spacing[2],
+    width: 34,
+    height: 34,
     borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(4,4,5,0.85)",
+    backgroundColor: "rgba(21,25,31,0.6)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.16)",
   },
 });

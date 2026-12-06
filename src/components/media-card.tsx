@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
-import { MoreVertical, Play, Star } from "lucide-react-native";
+import { Plus } from "lucide-react-native";
 import Animated from "react-native-reanimated";
 
 import { Shimmer } from "@/components/shimmer";
@@ -12,7 +12,7 @@ import { colors, radius, spacing } from "@/constants/theme";
 import { IMG, kindOf, titleOf, yearOf, type MediaKind, type TmdbItem } from "@/lib/tmdb";
 import { rowFromItem, useTracker } from "@/lib/tracker";
 
-const CARD_WIDTH = 150;
+const CARD_WIDTH = 120;
 
 export function MediaCard({
   item,
@@ -53,7 +53,6 @@ export function MediaCard({
 
           {item.vote_average ? (
             <View style={styles.ratingBadge}>
-              <Star size={11} color={colors.primary} fill={colors.primary} />
               <ThemedText style={styles.ratingText}>{item.vote_average.toFixed(1)}</ThemedText>
             </View>
           ) : null}
@@ -64,7 +63,7 @@ export function MediaCard({
             makeRow={(list) => rowFromItem(item, kind, list)}
             trigger={
               <View style={styles.menuTrigger}>
-                <MoreVertical size={16} color={colors.foreground} />
+                <Plus size={20} color={colors.foreground} strokeWidth={2.2} />
               </View>
             }
           />
@@ -74,8 +73,8 @@ export function MediaCard({
           <ThemedText numberOfLines={1} style={styles.title}>
             {titleOf(item)}
           </ThemedText>
-          <ThemedText variant="muted" numberOfLines={1}>
-            {year ?? "TBA"} · {kind === "movie" ? "Movie" : "TV"}
+          <ThemedText variant="muted" numberOfLines={1} style={styles.sub}>
+            {year ?? "TBA"} • {kind === "movie" ? "Movie" : "TV"}
           </ThemedText>
         </View>
       </Pressable>
@@ -104,7 +103,7 @@ export function PersonCard({ item, index = 0, width = CARD_WIDTH }: { item: Tmdb
           <ThemedText numberOfLines={1} style={styles.title}>
             {titleOf(item)}
           </ThemedText>
-          <ThemedText variant="muted" numberOfLines={1}>
+          <ThemedText variant="muted" numberOfLines={1} style={styles.sub}>
             {item.known_for_department ?? "Person"}
           </ThemedText>
         </View>
@@ -129,9 +128,7 @@ const styles = StyleSheet.create({
   poster: {
     borderRadius: radius.lg,
     overflow: "hidden",
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.card,
   },
   noPoster: { alignItems: "center", justifyContent: "center" },
   topLeft: { position: "absolute", left: spacing[2], top: spacing[2] },
@@ -141,26 +138,26 @@ const styles = StyleSheet.create({
     top: spacing[2],
     flexDirection: "row",
     alignItems: "center",
-    gap: 3,
-    backgroundColor: "rgba(4,4,5,0.8)",
-    borderRadius: radius.full,
-    paddingHorizontal: spacing[2],
-    paddingVertical: 2,
+    backgroundColor: "rgba(21,25,31,0.72)",
+    borderRadius: radius.md,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
   },
-  ratingText: { fontSize: 11, fontFamily: "Sora_600SemiBold" },
+  ratingText: { fontSize: 13, fontFamily: "Roboto_500Medium" },
   menuTrigger: {
     position: "absolute",
     right: spacing[2],
     bottom: spacing[2],
-    width: 32,
-    height: 32,
+    width: 34,
+    height: 34,
     borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(4,4,5,0.85)",
+    backgroundColor: "rgba(21,25,31,0.55)",
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: "rgba(255,255,255,0.16)",
   },
-  meta: { marginTop: spacing[2.5], paddingHorizontal: 2, gap: 2 },
-  title: { fontSize: 13, fontFamily: "Sora_500Medium" },
+  meta: { marginTop: spacing[2], paddingHorizontal: 2, gap: 2 },
+  title: { fontSize: 15, fontFamily: "Roboto_400Regular" },
+  sub: { fontSize: 13 },
 });

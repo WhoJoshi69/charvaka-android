@@ -1,19 +1,23 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { FlatList, StyleSheet, View } from "react-native";
+import { FlatList, StyleSheet, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SearchX, Search as SearchIcon } from "lucide-react-native";
 
 import { MediaCard, MediaCardSkeleton, PersonCard } from "@/components/media-card";
 import { Input } from "@/components/ui/input";
 import { ThemedText } from "@/components/ui/themed-text";
-import { colors, spacing } from "@/constants/theme";
+import { colors, fonts, spacing, TAB_BAR_CLEARANCE } from "@/constants/theme";
 import { searchMulti } from "@/lib/tmdb";
 
-const CARD_WIDTH = 150;
+
+const COLUMNS = 3;
+const GAP = spacing[3];
 
 export default function SearchScreen() {
   const [q, setQ] = useState("");
+  const { width } = useWindowDimensions();
+  const CARD_WIDTH = (width - spacing[4] * 2 - GAP * (COLUMNS - 1)) / COLUMNS;
   const { data, isLoading } = useQuery({
     queryKey: ["search", q],
     queryFn: () => searchMulti(q),
@@ -28,22 +32,19 @@ export default function SearchScreen() {
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.background }}>
       <View style={styles.header}>
-        <ThemedText variant="eyebrow">Search</ThemedText>
-        <ThemedText variant="display" style={styles.title}>
-          Find something
-        </ThemedText>
+        <ThemedText style={styles.title}>Search</ThemedText>
         <View style={styles.inputWrap}>
-          <SearchIcon size={16} color={colors.mutedForeground} style={styles.inputIcon} />
+          <SearchIcon size={20} color={colors.mutedForeground} style={styles.inputIcon} />
           <Input
             value={q}
             onChangeText={setQ}
-            placeholder="Search movies & shows"
+            placeholder="Movies, shows and people"
             style={styles.input}
             autoFocus
           />
         </View>
         {q ? (
-          <ThemedText variant="muted" style={{ marginTop: spacing[2] }}>
+          <ThemedText variant="muted" style={{ marginTop: spacing[3], marginLeft: spacing[1] }}>
             {isLoading ? "Searching…" : `${results.length} results`}
           </ThemedText>
         ) : null}
@@ -52,20 +53,21 @@ export default function SearchScreen() {
       {isLoading ? (
         <FlatList
           data={Array.from({ length: 8 })}
-          numColumns={2}
+          numColumns={COLUMNS}
           keyExtractor={(_, i) => `s-${i}`}
-          columnWrapperStyle={{ gap: spacing[4], paddingHorizontal: spacing[4] }}
-          ItemSeparatorComponent={() => <View style={{ height: spacing[4] }} />}
+          columnWrapperStyle={{ gap: GAP, paddingHorizontal: spacing[4] }}
+          ItemSeparatorComponent={() => <View style={{ height: spacing[5] }} />}
           renderItem={() => <MediaCardSkeleton width={CARD_WIDTH} />}
         />
       ) : (
         <FlatList
           data={results}
-          numColumns={2}
+          numColumns={COLUMNS}
           keyExtractor={(item, i) => `${item.id}-${i}`}
-          columnWrapperStyle={{ gap: spacing[4], paddingHorizontal: spacing[4] }}
-          ItemSeparatorComponent={() => <View style={{ height: spacing[4] }} />}
-          contentContainerStyle={{ paddingBottom: spacing[10] }}
+          columnWrapperStyle={{ gap: GAP, paddingHorizontal: spacing[4] }}
+          ItemSeparatorComponent={() => <View style={{ height: spacing[5] }} />}
+          contentContainerStyle={{ paddingBottom: TAB_BAR_CLEARANCE }}
+          keyboardShouldPersistTaps="handled"
           renderItem={({ item, index }) =>
             item.media_type === "person" ? (
               <PersonCard item={item} index={index} width={CARD_WIDTH} />
@@ -81,7 +83,7 @@ export default function SearchScreen() {
                   No matches for "{q}".
                 </ThemedText>
               </View>
-            ) : null
+            ) : undefined
           }
         />
       )}
@@ -90,10 +92,10 @@ export default function SearchScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { padding: spacing[4] },
-  title: { fontSize: 30, marginBottom: spacing[3] },
+  header: { paddingHorizontal: spacing[4], paddingTop: spacing[3], paddingBottom: spacing[4] },
+  title: { fontFamily: fonts.sansBold, fontSize: 30, marginBottom: spacing[4] },
   inputWrap: { position: "relative", justifyContent: "center" },
-  inputIcon: { position: "absolute", left: spacing[4], zIndex: 1 },
-  input: { paddingLeft: spacing[10] },
+  inputIcon: { position: "absolute", left: spacing[5], zIndex: 1 },
+  input: { paddingLeft: spacing[12], height: 52, fontSize: 16 },
   empty: { alignItems: "center", paddingVertical: spacing[16] },
 });

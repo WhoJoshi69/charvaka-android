@@ -2,13 +2,13 @@ import { useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
-import { Check, MoreVertical } from "lucide-react-native";
+import { Check, CheckCheck, MoreHorizontal } from "lucide-react-native";
 
-import { BackLink } from "@/components/detail-parts";
-import { StatusBadges, TrackerMenu } from "@/components/tracker-menu";
+import { TrackerMenu } from "@/components/tracker-menu";
+import { CircleButton } from "@/components/ui/circle-button";
 import { Button } from "@/components/ui/button";
 import { ThemedText } from "@/components/ui/themed-text";
-import { colors, radius, spacing } from "@/constants/theme";
+import { colors, fonts, radius, spacing } from "@/constants/theme";
 import { getSeason, getTv, IMG, runtimeLabel } from "@/lib/tmdb";
 import { WATCHED, rowFromEpisode, useTracker, useTrackerActions } from "@/lib/tracker";
 
@@ -52,33 +52,41 @@ export default function SeasonPage() {
       style={{ backgroundColor: colors.background }}
       data={seasonData.episodes}
       keyExtractor={(ep) => String(ep.id)}
-      contentContainerStyle={{ paddingBottom: spacing[10] }}
-      ItemSeparatorComponent={() => <View style={{ height: spacing[3] }} />}
+      contentContainerStyle={{ paddingBottom: spacing[12] }}
+      ItemSeparatorComponent={() => <View style={styles.divider} />}
       ListHeaderComponent={
         <View>
-          <BackLink label={show.name ?? "Show"} />
           <View style={styles.header}>
             {seasonData.poster_path ? (
               <Image source={{ uri: IMG(seasonData.poster_path, "w342") ?? "" }} style={styles.headerPoster} contentFit="cover" />
             ) : null}
             <View style={{ flex: 1, minWidth: 0 }}>
-              <ThemedText variant="display" style={{ fontSize: 24 }}>
-                {seasonData.name}
+              <ThemedText variant="muted" numberOfLines={1} style={{ fontSize: 14 }}>
+                {show.name}
               </ThemedText>
-              <ThemedText variant="muted" style={{ marginTop: 2, fontSize: 12 }}>
-                {seasonData.air_date?.slice(0, 4) ?? "TBA"} · {seasonData.episodes.length} episodes · {watchedCount} watched
+              <ThemedText style={{ fontSize: 26, fontFamily: fonts.sansBold, marginTop: 2 }}>{seasonData.name}</ThemedText>
+              <ThemedText variant="muted" style={{ marginTop: 2, fontSize: 14 }}>
+                {seasonData.air_date?.slice(0, 4) ?? "TBA"} • {seasonData.episodes.length} episodes
               </ThemedText>
-              <View style={styles.progressTrack}>
-                <View style={[styles.progressFill, { width: `${pct}%` }]} />
+              <View style={styles.progressRow}>
+                <View style={styles.progressTrack}>
+                  <View style={[styles.progressFill, { width: `${pct}%` }]} />
+                </View>
+              </View>
+              <View style={styles.progressLabels}>
+                <ThemedText style={styles.progressLabel}>
+                  {watchedCount}/{seasonData.episodes.length}
+                </ThemedText>
+                <ThemedText style={styles.progressLabel}>{pct}%</ThemedText>
               </View>
             </View>
           </View>
           <View style={{ paddingHorizontal: spacing[4], marginBottom: spacing[4] }}>
-            <Button rounded onPress={markAll} disabled={add.isPending}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <Check size={15} color={colors.primaryForeground} />
-                <ThemedText style={{ color: colors.primaryForeground, fontFamily: "Sora_600SemiBold" }}>
-                  Mark season watched
+            <Button rounded onPress={markAll} disabled={add.isPending || pct === 100}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <CheckCheck size={18} color={colors.primaryForeground} strokeWidth={2.4} />
+                <ThemedText style={{ color: colors.primaryForeground, fontFamily: fonts.sansBold, fontSize: 15 }}>
+                  {pct === 100 ? "Season watched" : "Mark season watched"}
                 </ThemedText>
               </View>
             </Button>
@@ -96,50 +104,46 @@ export default function SeasonPage() {
               ) : (
                 <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.surface2 }]} />
               )}
-              <View style={styles.episodeBadge}>
-                <ThemedText style={{ fontSize: 10, fontFamily: "Sora_600SemiBold" }}>
-                  S{ep.season_number}E{ep.episode_number}
-                </ThemedText>
-              </View>
+              {ep.vote_average ? (
+                <View style={styles.episodeBadge}>
+                  <ThemedText style={{ fontSize: 12, fontFamily: fonts.sansBold }}>{ep.vote_average.toFixed(1)}</ThemedText>
+                </View>
+              ) : null}
             </View>
 
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[2] }}>
-                <ThemedText numberOfLines={1} style={{ fontFamily: "Sora_500Medium", flexShrink: 1 }}>
-                  {ep.name}
-                </ThemedText>
-                <StatusBadges status={s} size="sm" />
-              </View>
-              <ThemedText variant="muted" style={{ fontSize: 11 }}>
-                {ep.air_date ?? "TBA"}
-                {ep.runtime ? ` · ${runtimeLabel(ep.runtime)}` : ""}
-                {ep.vote_average ? ` · ★ ${ep.vote_average.toFixed(1)}` : ""}
+              <ThemedText style={styles.episodeCode}>
+                S{String(ep.season_number).padStart(2, "0")} | E{ep.episode_number}
               </ThemedText>
-              <ThemedText variant="muted" numberOfLines={2} style={{ fontSize: 12, marginTop: 2 }}>
-                {ep.overview}
+              <ThemedText numberOfLines={2} style={{ fontFamily: fonts.sansMedium, fontSize: 16 }}>
+                {ep.name}
+              </ThemedText>
+              <ThemedText variant="muted" style={{ fontSize: 13 }}>
+                {ep.air_date ?? "TBA"}
+                {ep.runtime ? ` • ${runtimeLabel(ep.runtime)}` : ""}
               </ThemedText>
             </View>
 
-            <View style={{ gap: spacing[2] }}>
-              <Button
-                size="sm"
-                rounded
-                variant={s.watched ? "default" : "secondary"}
+            <View style={{ gap: spacing[2], alignItems: "center", justifyContent: "center" }}>
+              <CircleButton
+                size={48}
+                tone={s.watched ? "active" : "default"}
+                accessibilityLabel={s.watched ? "Mark unwatched" : "Mark watched"}
                 onPress={() =>
                   s.watched
                     ? remove.mutate({ listName: WATCHED, tmdbId: ep.id, mediaType: "episode" })
                     : add.mutate(makeRow(WATCHED))
                 }
               >
-                <Check size={13} color={s.watched ? colors.primaryForeground : colors.foreground} />
-              </Button>
+                <Check size={22} color={s.watched ? colors.primaryForeground : colors.foreground} strokeWidth={2.6} />
+              </CircleButton>
               <TrackerMenu
                 tmdbId={ep.id}
                 mediaType="episode"
                 makeRow={makeRow}
                 trigger={
                   <View style={styles.episodeMenuTrigger}>
-                    <MoreVertical size={15} color={colors.foreground} />
+                    <MoreHorizontal size={18} color={colors.mutedForeground} />
                   </View>
                 }
               />
@@ -154,35 +158,41 @@ export default function SeasonPage() {
 const styles = StyleSheet.create({
   loading: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.background },
   header: { flexDirection: "row", gap: spacing[4], paddingHorizontal: spacing[4], paddingTop: spacing[2], paddingBottom: spacing[4] },
-  headerPoster: { width: 88, height: 132, borderRadius: radius.lg },
-  progressTrack: { height: 6, borderRadius: radius.full, backgroundColor: colors.surface2, marginTop: spacing[3], overflow: "hidden" },
-  progressFill: { height: "100%", backgroundColor: colors.gold },
+  headerPoster: { width: 100, height: 150, borderRadius: radius.lg },
+  progressRow: { marginTop: spacing[3] },
+  progressTrack: { height: 8, borderRadius: radius.full, backgroundColor: "#353d45", overflow: "hidden" },
+  progressFill: { height: "100%", borderRadius: radius.full, backgroundColor: colors.primary },
+  progressLabels: { flexDirection: "row", justifyContent: "space-between", marginTop: spacing[1.5] },
+  progressLabel: { fontSize: 14, fontFamily: fonts.sansMedium, color: colors.mutedForeground },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: "rgba(255,255,255,0.10)", marginHorizontal: spacing[4] },
   episodeCard: {
     flexDirection: "row",
+    alignItems: "center",
     gap: spacing[3],
     marginHorizontal: spacing[4],
-    padding: spacing[3],
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
+    paddingVertical: spacing[3],
   },
-  episodeStillWrap: { width: 110, aspectRatio: 16 / 9, borderRadius: radius.md, overflow: "hidden" },
+  episodeStillWrap: {
+    width: 128,
+    aspectRatio: 16 / 9,
+    borderRadius: radius.lg,
+    overflow: "hidden",
+    backgroundColor: colors.card,
+  },
+  episodeCode: { fontSize: 13, fontFamily: fonts.sansBold, color: colors.primary },
   episodeBadge: {
     position: "absolute",
-    left: spacing[1.5],
-    top: spacing[1.5],
-    backgroundColor: "rgba(4,4,5,0.85)",
-    borderRadius: radius.full,
-    paddingHorizontal: spacing[1.5],
+    right: 5,
+    top: 5,
+    backgroundColor: "rgba(21,25,31,0.8)",
+    borderRadius: radius.sm,
+    paddingHorizontal: 5,
     paddingVertical: 1,
   },
   episodeMenuTrigger: {
     width: 32,
-    height: 32,
-    borderRadius: radius.full,
+    height: 24,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.secondary,
   },
 });

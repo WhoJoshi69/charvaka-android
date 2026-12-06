@@ -59,13 +59,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: spacing[2],
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
   },
   pressed: { opacity: 0.8 },
   disabled: { opacity: 0.4 },
   text: {
-    fontFamily: "Sora_600SemiBold",
-    fontSize: 14,
+    fontFamily: "Roboto_500Medium",
+    fontSize: 15,
   },
 });
 
@@ -84,8 +84,8 @@ const variantTextStyles = StyleSheet.create({
 });
 
 const sizeStyles = StyleSheet.create({
-  default: { paddingHorizontal: spacing[4], paddingVertical: spacing[2.5] },
+  default: { paddingHorizontal: spacing[5], paddingVertical: spacing[3] },
   sm: { paddingHorizontal: spacing[3], paddingVertical: spacing[1.5] },
   lg: { paddingHorizontal: spacing[6], paddingVertical: spacing[3] },
-  icon: { width: 36, height: 36, paddingHorizontal: 0, paddingVertical: 0 },
+  icon: { width: 44, height: 44, paddingHorizontal: 0, paddingVertical: 0, borderRadius: radius.full },
 });

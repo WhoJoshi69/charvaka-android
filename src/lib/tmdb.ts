@@ -117,6 +117,7 @@ export type TvDetails = MovieDetails & {
     air_date: string | null;
     poster_path: string | null;
     overview?: string;
+    vote_average?: number;
   }[];
   aggregate_credits?: {
     cast: { id: number; name: string; profile_path: string | null; roles?: { character: string }[] }[];

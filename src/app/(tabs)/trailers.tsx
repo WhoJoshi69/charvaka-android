@@ -6,7 +6,7 @@ import { Play, Trash2 } from "lucide-react-native";
 
 import { Shimmer } from "@/components/shimmer";
 import { ThemedText } from "@/components/ui/themed-text";
-import { colors, radius, spacing } from "@/constants/theme";
+import { colors, fonts, radius, spacing, TAB_BAR_CLEARANCE } from "@/constants/theme";
 import { useTrailerActions, useTrailerRows, type TrailerRow } from "@/lib/trailers";
 
 function youtubeVideoId(url: string) {
@@ -35,7 +35,9 @@ function TrailerCard({ trailer }: { trailer: TrailerRow }) {
             </View>
           )}
           <View style={styles.playOverlay}>
-            <Play size={20} color={colors.primary} fill={colors.primary} />
+            <View style={styles.playCircle}>
+              <Play size={18} color={colors.primaryForeground} fill={colors.primaryForeground} />
+            </View>
           </View>
         </View>
       </Pressable>
@@ -44,7 +46,7 @@ function TrailerCard({ trailer }: { trailer: TrailerRow }) {
         <Trash2 size={14} color={colors.foreground} />
       </Pressable>
 
-      <ThemedText numberOfLines={1} style={{ marginTop: spacing[2], fontSize: 13, fontFamily: "Sora_500Medium" }}>
+      <ThemedText numberOfLines={2} style={{ marginTop: spacing[2], fontSize: 15 }}>
         {trailer.name}
       </ThemedText>
     </View>
@@ -58,11 +60,10 @@ export default function TrailersScreen() {
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.background }}>
       <View style={styles.header}>
-        <ThemedText variant="eyebrow">Saved</ThemedText>
-        <ThemedText variant="display" style={styles.title}>
-          Trailers
+        <ThemedText style={styles.title}>Trailers</ThemedText>
+        <ThemedText variant="muted" style={{ fontSize: 15 }}>
+          {rows.length} saved
         </ThemedText>
-        <ThemedText variant="muted">{rows.length} trailers saved</ThemedText>
       </View>
 
       {isLoading ? (
@@ -78,7 +79,7 @@ export default function TrailersScreen() {
           keyExtractor={(t) => t.id}
           columnWrapperStyle={{ gap: spacing[4], paddingHorizontal: spacing[4] }}
           ItemSeparatorComponent={() => <View style={{ height: spacing[4] }} />}
-          contentContainerStyle={{ paddingBottom: spacing[10] }}
+          contentContainerStyle={{ paddingBottom: TAB_BAR_CLEARANCE }}
           ListEmptyComponent={
             <View style={styles.emptyPanel}>
               <ThemedText variant="muted">No trailers saved yet.</ThemedText>
@@ -92,16 +93,14 @@ export default function TrailersScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { padding: spacing[4] },
-  title: { fontSize: 30 },
+  header: { paddingHorizontal: spacing[4], paddingTop: spacing[3], paddingBottom: spacing[4] },
+  title: { fontFamily: fonts.sansBold, fontSize: 30 },
   card: { flex: 1 },
   thumbWrap: {
     aspectRatio: 16 / 9,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     overflow: "hidden",
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.card,
   },
   noThumb: { alignItems: "center", justifyContent: "center" },
   playOverlay: {
@@ -113,6 +112,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  playCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingLeft: 3,
+  },
   removeButton: {
     position: "absolute",
     right: spacing[2],
@@ -122,15 +130,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(4,4,5,0.85)",
+    backgroundColor: "rgba(21,25,31,0.7)",
   },
   emptyPanel: {
     alignItems: "center",
     paddingVertical: spacing[16],
     marginHorizontal: spacing[4],
-    borderRadius: radius.xl,
+    borderRadius: radius["2xl"],
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
 });

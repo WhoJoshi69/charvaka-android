@@ -1,34 +1,29 @@
 import { FlatList, StyleSheet, View } from "react-native";
 
 import { MediaCard, MediaCardSkeleton } from "@/components/media-card";
-import { ThemedText } from "@/components/ui/themed-text";
+import { SectionHeader } from "@/components/ui/section-header";
 import { spacing } from "@/constants/theme";
 import type { MediaKind, TmdbItem } from "@/lib/tmdb";
 
-const CARD_WIDTH = 150;
-const GAP = spacing[4];
+const CARD_WIDTH = 120;
+const GAP = spacing[3];
 
 export function MediaRow({
   title,
-  eyebrow,
   items,
   kind,
   isLoading,
+  onSeeAll,
 }: {
   title: string;
-  eyebrow?: string;
+  onSeeAll?: () => void;
   items?: TmdbItem[];
   kind?: MediaKind;
   isLoading?: boolean;
 }) {
   return (
     <View style={styles.section}>
-      <View style={styles.header}>
-        {eyebrow ? <ThemedText variant="eyebrow">{eyebrow}</ThemedText> : null}
-        <ThemedText variant="display" style={styles.title}>
-          {title}
-        </ThemedText>
-      </View>
+      <SectionHeader title={title} onPress={onSeeAll} />
 
       {isLoading ? (
         <FlatList
@@ -56,8 +51,6 @@ export function MediaRow({
 }
 
 const styles = StyleSheet.create({
-  section: { paddingVertical: spacing[3] },
-  header: { paddingHorizontal: spacing[4], marginBottom: spacing[3] },
-  title: { fontSize: 26 },
+  section: { paddingTop: spacing[5], paddingBottom: spacing[1] },
   listContent: { paddingHorizontal: spacing[4] },
 });

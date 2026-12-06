@@ -2,14 +2,17 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { ActivityIndicator, FlatList, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
-import { Bookmark, Check, ExternalLink, Play } from "lucide-react-native";
+import { useMemo } from "react";
+import { format, parseISO } from "date-fns";
+import { CheckCheck, ExternalLink, List as ListIcon, Plus } from "lucide-react-native";
 
 import { MediaCard } from "@/components/media-card";
-import { CastRow, DetailHero, FactPanel } from "@/components/detail-parts";
-import { StatusBadges, TrackerMenu } from "@/components/tracker-menu";
-import { Button } from "@/components/ui/button";
+import { CastRow, DetailActionBar, DetailHero, FactPanel, StatusPills } from "@/components/detail-parts";
+import { TrackerMenu } from "@/components/tracker-menu";
+import { CircleButton } from "@/components/ui/circle-button";
+import { SectionHeader } from "@/components/ui/section-header";
 import { ThemedText } from "@/components/ui/themed-text";
-import { colors, spacing, radius } from "@/constants/theme";
+import { colors, fonts, spacing, radius } from "@/constants/theme";
 import { getTv, IMG, pickLogo, runtimeLabel } from "@/lib/tmdb";
 import { WATCHED, WATCHLIST, rowFromItem, useTracker, useTrackerActions } from "@/lib/tracker";
 
@@ -23,8 +26,19 @@ export default function TvPage() {
     enabled: Number.isFinite(showId),
   });
 
-  const { status } = useTracker();
+  const { status, rows } = useTracker();
   const { add, remove } = useTrackerActions();
+
+  // Episodes of this show the user has marked watched, keyed "season:episode".
+  const watchedEpisodes = useMemo(() => {
+    const out = new Set<string>();
+    for (const r of rows) {
+      if (r.listName === WATCHED && r.mediaType === "episode" && r.tmdbShowId === showId) {
+        out.add(`${r.seasonNumber}:${r.episodeNumber}`);
+      }
+    }
+    return out;
+  }, [rows, showId]);
 
   if (isLoading || !show) {
     return (
@@ -35,6 +49,12 @@ export default function TvPage() {
   }
 
   const s = status(show.id, "show");
+  const totalEpisodes = show.number_of_episodes ?? 0;
+  const seasonWatched = (n: number) => {
+    let c = 0;
+    for (const key of watchedEpisodes) if (key.startsWith(`${n}:`)) c++;
+    return c;
+  };
   const trailer = show.videos?.results?.find((v) => v.site === "YouTube" && v.type === "Trailer");
   const makeRow = (list: string) => rowFromItem(show, "tv", list);
   const logo = IMG(pickLogo(show.images)?.file_path, "w500");
@@ -51,7 +71,7 @@ export default function TvPage() {
   }));
 
   return (
-    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={{ paddingBottom: spacing[10] }}>
+    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={{ paddingBottom: spacing[12] }}>
       <DetailHero
         title={show.name ?? "TV show"}
         logo={logo}
@@ -62,57 +82,38 @@ export default function TvPage() {
         genres={show.genres}
         overview={show.overview}
         facts={[
-          show.first_air_date ?? null,
+          show.first_air_date?.slice(0, 4) ?? null,
+          show.status === "Returning Series" ? "Continuing" : (show.status ?? null),
           show.number_of_seasons ? `${show.number_of_seasons} seasons` : null,
-          show.number_of_episodes ? `${show.number_of_episodes} episodes` : null,
           runtimeLabel(show.episode_run_time?.[0] ?? null),
         ]}
         actions={
-          <View style={styles.actionsRow}>
-            <Button variant={s.watched ? "default" : "secondary"} rounded size="sm" onPress={() => toggle(WATCHED, s.watched)}>
-              <View style={styles.buttonContent}>
-                <Check size={14} color={s.watched ? colors.primaryForeground : colors.foreground} />
-                <ThemedText style={{ fontSize: 13, fontFamily: "Sora_600SemiBold", color: s.watched ? colors.primaryForeground : colors.foreground }}>
-                  {s.watched ? "Watched" : "Mark watched"}
-                </ThemedText>
-              </View>
-            </Button>
-            <Button variant={s.watchlist ? "default" : "secondary"} rounded size="sm" onPress={() => toggle(WATCHLIST, s.watchlist)}>
-              <View style={styles.buttonContent}>
-                <Bookmark size={14} color={s.watchlist ? colors.primaryForeground : colors.foreground} />
-                <ThemedText style={{ fontSize: 13, fontFamily: "Sora_600SemiBold", color: s.watchlist ? colors.primaryForeground : colors.foreground }}>
-                  {s.watchlist ? "In watchlist" : "Watchlist"}
-                </ThemedText>
-              </View>
-            </Button>
-            <TrackerMenu
-              tmdbId={show.id}
-              mediaType="show"
-              makeRow={makeRow}
-              trigger={
-                <Button variant="secondary" rounded size="sm">
-                  Add to list
-                </Button>
-              }
-            />
-            {trailer ? (
-              <Button variant="ghost" rounded size="sm" onPress={() => Linking.openURL(`https://youtube.com/watch?v=${trailer.key}`)}>
-                <View style={styles.buttonContent}>
-                  <Play size={14} color={colors.foreground} />
-                  <ThemedText style={{ fontSize: 13, fontFamily: "Sora_600SemiBold" }}>Trailer</ThemedText>
-                </View>
-              </Button>
-            ) : null}
-          </View>
+          <DetailActionBar
+            watched={s.watched}
+            watchlist={s.watchlist}
+            inLists={s.lists.length > 0}
+            onToggleWatched={() => toggle(WATCHED, s.watched)}
+            onToggleWatchlist={() => toggle(WATCHLIST, s.watchlist)}
+            renderListTrigger={(button) => (
+              <TrackerMenu tmdbId={show.id} mediaType="show" makeRow={makeRow} trigger={button} />
+            )}
+            onTrailer={trailer ? () => Linking.openURL(`https://youtube.com/watch?v=${trailer.key}`) : undefined}
+          />
         }
         extra={
-          <View style={{ marginTop: spacing[3] }}>
-            <StatusBadges status={s} />
-          </View>
+          <StatusPills
+            items={[
+              ...(totalEpisodes
+                ? [{ icon: <CheckCheck size={14} color={colors.mutedForeground} />, label: `${watchedEpisodes.size}/${totalEpisodes} episodes` }]
+                : []),
+              ...s.lists.map((l) => ({ icon: <ListIcon size={13} color={colors.mutedForeground} />, label: l })),
+            ]}
+          />
         }
       />
 
-      <View style={{ marginTop: spacing[5] }}>
+      <View style={{ marginTop: spacing[6] }}>
+        <SectionHeader title="Details" size="md" />
         <FactPanel
           items={[
             { label: "Status", value: show.status ?? "—" },
@@ -136,46 +137,63 @@ export default function TvPage() {
         />
       </View>
 
-      <View style={{ paddingHorizontal: spacing[4], paddingTop: spacing[6] }}>
-        <ThemedText variant="display" style={{ fontSize: 20, marginBottom: spacing[3] }}>
-          Seasons
-        </ThemedText>
-        <View style={{ gap: spacing[3] }}>
-          {(show.seasons ?? []).map((season) => (
-            <Pressable
-              key={season.id}
-              style={styles.seasonRow}
-              onPress={() => router.push(`/tv/${show.id}/season/${season.season_number}`)}
-            >
-              {season.poster_path ? (
-                <Image source={{ uri: IMG(season.poster_path, "w185") ?? "" }} style={styles.seasonPoster} contentFit="cover" />
-              ) : (
-                <View style={[styles.seasonPoster, { backgroundColor: colors.surface2 }]} />
-              )}
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <ThemedText style={{ fontFamily: "Sora_500Medium" }}>{season.name}</ThemedText>
-                <ThemedText variant="muted" style={{ fontSize: 12 }}>
-                  {season.air_date?.slice(0, 4) ?? "TBA"} · {season.episode_count} episodes
+      <View style={{ paddingTop: spacing[6] }}>
+        <SectionHeader title="Seasons" size="md" subtitle={show.seasons?.length ? String(show.seasons.length) : undefined} />
+        <View style={{ paddingHorizontal: spacing[4] }}>
+          {(show.seasons ?? []).map((season, idx) => {
+            const seen = seasonWatched(season.season_number);
+            const total = season.episode_count ?? 0;
+            const complete = total > 0 && seen >= total;
+            const pct = total ? Math.min(1, seen / total) : 0;
+            const open = () => router.push(`/tv/${show.id}/season/${season.season_number}`);
+            return (
+              <Pressable key={season.id} style={[styles.seasonRow, idx > 0 && styles.seasonDivider]} onPress={open}>
+                <View style={styles.seasonPosterWrap}>
+                  {season.poster_path ? (
+                    <Image source={{ uri: IMG(season.poster_path, "w185") ?? "" }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                  ) : null}
+                  {season.vote_average ? (
+                    <View style={styles.seasonRating}>
+                      <ThemedText style={styles.seasonRatingText}>{season.vote_average.toFixed(1)}</ThemedText>
+                    </View>
+                  ) : null}
+                  {pct > 0 ? <View style={[styles.seasonProgress, { width: `${pct * 100}%` }]} /> : null}
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <ThemedText style={styles.seasonName} numberOfLines={1}>
+                    {season.name}
+                  </ThemedText>
+                  <ThemedText variant="muted" style={{ fontSize: 15, marginTop: 2 }}>
+                    {season.air_date ? format(parseISO(season.air_date), "MMM d, yyyy") : "TBA"}
+                  </ThemedText>
+                </View>
+                <ThemedText variant="muted" style={{ fontSize: 16 }}>
+                  {seen}/{total}
                 </ThemedText>
-              </View>
-            </Pressable>
-          ))}
+                <CircleButton size={50} tone={complete ? "active" : "default"} onPress={open} accessibilityLabel={`Open ${season.name}`}>
+                  {complete ? (
+                    <CheckCheck size={22} color={colors.primaryForeground} strokeWidth={2.6} />
+                  ) : (
+                    <Plus size={22} color={colors.foreground} strokeWidth={2.2} />
+                  )}
+                </CircleButton>
+              </Pressable>
+            );
+          })}
         </View>
       </View>
 
       <CastRow cast={cast} />
 
       {show.recommendations?.results?.length ? (
-        <View style={{ paddingTop: spacing[3] }}>
-          <ThemedText variant="display" style={{ fontSize: 20, paddingHorizontal: spacing[4], marginBottom: spacing[3] }}>
-            More like this
-          </ThemedText>
+        <View style={{ paddingTop: spacing[6] }}>
+          <SectionHeader title="More like this" size="md" />
           <FlatList
             horizontal
             showsHorizontalScrollIndicator={false}
             data={show.recommendations.results.slice(0, 14)}
             keyExtractor={(r) => String(r.id)}
-            contentContainerStyle={{ paddingHorizontal: spacing[4], gap: spacing[4] }}
+            contentContainerStyle={{ paddingHorizontal: spacing[4], gap: spacing[3] }}
             renderItem={({ item, index }) => <MediaCard item={item} kind="tv" index={index} />}
           />
         </View>
@@ -186,17 +204,25 @@ export default function TvPage() {
 
 const styles = StyleSheet.create({
   loading: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.background },
-  actionsRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing[2] },
-  buttonContent: { flexDirection: "row", alignItems: "center", gap: 6 },
-  seasonRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing[3],
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    padding: spacing[3],
+  seasonRow: { flexDirection: "row", alignItems: "center", gap: spacing[3], paddingVertical: spacing[3] },
+  seasonDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.10)" },
+  seasonPosterWrap: {
+    width: 72,
+    height: 108,
+    borderRadius: radius.md,
+    overflow: "hidden",
+    backgroundColor: colors.card,
   },
-  seasonPoster: { width: 56, height: 84, borderRadius: radius.md },
+  seasonRating: {
+    position: "absolute",
+    top: 4,
+    right: 4,
+    backgroundColor: "rgba(21,25,31,0.8)",
+    borderRadius: radius.sm,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+  },
+  seasonRatingText: { fontSize: 12, fontFamily: fonts.sansBold },
+  seasonProgress: { position: "absolute", left: 0, bottom: 0, height: 5, backgroundColor: colors.primary },
+  seasonName: { fontSize: 20, fontFamily: fonts.sansMedium },
 });

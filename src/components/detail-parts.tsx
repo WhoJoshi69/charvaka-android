@@ -1,12 +1,14 @@
+import { useState } from "react";
 import { useRouter } from "expo-router";
-import { FlatList, Pressable, StyleSheet, View, type ImageSourcePropType } from "react-native";
+import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { ChevronLeft, Heart } from "lucide-react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Bookmark, Check, ChevronLeft, Heart, ListPlus, Play } from "lucide-react-native";
 
-import { RatingRing } from "@/components/rating-ring";
+import { SectionHeader } from "@/components/ui/section-header";
 import { ThemedText } from "@/components/ui/themed-text";
-import { colors, radius, spacing } from "@/constants/theme";
+import { colors, fonts, radius, spacing } from "@/constants/theme";
 import { IMG } from "@/lib/tmdb";
 import { useFavoriteActorActions, useFavoriteActors } from "@/lib/favorites";
 
@@ -40,9 +42,53 @@ export function PersonFavoriteButton({
   );
 }
 
+/** TMDB score shown as a percentage, the way Moviebase lists its rating sources under the title. */
+function TmdbScore({ vote }: { vote?: number | null }) {
+  if (!vote) return null;
+  return (
+    <View style={styles.scoreRow}>
+      <View style={styles.tmdbBadge}>
+        <ThemedText style={styles.tmdbBadgeText}>TMDB</ThemedText>
+      </View>
+      <ThemedText style={styles.scoreText}>{Math.round(vote * 10)}%</ThemedText>
+    </View>
+  );
+}
+
+function Overview({ tagline, overview }: { tagline?: string | null; overview?: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const [clamped, setClamped] = useState(false);
+  if (!overview && !tagline) return null;
+
+  return (
+    <View style={styles.overview}>
+      {tagline ? <ThemedText style={styles.tagline}>{tagline}</ThemedText> : null}
+      {overview ? (
+        <>
+          <ThemedText
+            variant="muted"
+            style={styles.overviewText}
+            numberOfLines={expanded ? undefined : 3}
+            onTextLayout={(e) => {
+              if (!expanded && e.nativeEvent.lines.length >= 3) setClamped(true);
+            }}
+          >
+            {overview}
+          </ThemedText>
+          {clamped ? (
+            <Pressable onPress={() => setExpanded((v) => !v)} style={styles.moreChip} hitSlop={8}>
+              <ThemedText style={styles.moreText}>{expanded ? "LESS" : "MORE"}</ThemedText>
+            </Pressable>
+          ) : null}
+        </>
+      ) : null}
+    </View>
+  );
+}
+
 export function DetailHero({
   title,
-  logo,
+  logo: _logo,
   tagline,
   backdrop,
   poster,
@@ -65,81 +111,155 @@ export function DetailHero({
   actions?: React.ReactNode;
   extra?: React.ReactNode;
 }) {
-  const backdropUri = IMG(backdrop, "original");
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const artUri = IMG(backdrop, "w780") ?? IMG(poster, "w342");
   const posterUri = IMG(poster, "w500");
+  const posterWidth = Math.min(200, width * 0.5);
+  const shownFacts = facts.filter(Boolean);
 
   return (
     <View>
-      {backdropUri ? (
-        <View style={styles.backdropWrap}>
-          <Image source={{ uri: backdropUri }} style={StyleSheet.absoluteFill} contentFit="cover" />
-          <LinearGradient
-            colors={["transparent", "rgba(4,4,5,0.85)", colors.background]}
-            style={StyleSheet.absoluteFill}
-          />
-        </View>
-      ) : null}
+      {/* Blurred artwork wash behind the poster, fading into the page */}
+      <View style={[styles.artWrap, { height: insets.top + posterWidth * 1.5 + 40 }]}>
+        {artUri ? (
+          <Image source={{ uri: artUri }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={18} />
+        ) : null}
+        <LinearGradient
+          colors={["rgba(21,25,31,0.55)", "rgba(21,25,31,0.8)", colors.background]}
+          locations={[0, 0.6, 1]}
+          style={StyleSheet.absoluteFill}
+        />
+      </View>
 
-      <View style={styles.body}>
-        <View style={styles.posterWrap}>
+      <View style={[styles.head, { paddingTop: insets.top + 12 }]}>
+        <View style={[styles.posterShadow, { width: posterWidth, height: posterWidth * 1.5 }]}>
           {posterUri ? (
-            <Image source={{ uri: posterUri }} style={styles.poster} contentFit="cover" />
+            <Image source={{ uri: posterUri }} style={styles.poster} contentFit="cover" transition={200} />
           ) : (
-            <View style={[styles.poster, { backgroundColor: colors.surface }]} />
+            <View style={[styles.poster, { backgroundColor: colors.card }]} />
           )}
         </View>
 
-        <View style={styles.info}>
-          {logo ? (
-            <Image source={{ uri: logo }} style={styles.logo} contentFit="contain" />
-          ) : (
-            <ThemedText variant="display" style={styles.titleText}>
-              {title}
-            </ThemedText>
-          )}
-          {tagline ? (
-            <ThemedText style={{ color: colors.primary, fontStyle: "italic", marginTop: spacing[1] }}>
-              {tagline}
-            </ThemedText>
-          ) : null}
+        <ThemedText style={styles.titleText}>{title}</ThemedText>
 
+        {shownFacts.length ? (
           <View style={styles.factsRow}>
-            {facts.filter(Boolean).map((f, i) => (
+            {shownFacts.map((f, i) => (
               <View key={i} style={styles.factItem}>
-                {typeof f === "string" ? <ThemedText variant="muted">{f}</ThemedText> : f}
+                {i > 0 ? <ThemedText variant="muted" style={styles.factText}> • </ThemedText> : null}
+                {typeof f === "string" ? (
+                  <ThemedText variant="muted" style={styles.factText}>
+                    {f}
+                  </ThemedText>
+                ) : (
+                  f
+                )}
               </View>
             ))}
           </View>
+        ) : null}
 
-          {genres?.length ? (
-            <View style={styles.genreRow}>
-              {genres.map((g) => (
-                <View key={g.id} style={styles.genreChip}>
-                  <ThemedText style={{ fontSize: 12 }}>{g.name}</ThemedText>
-                </View>
-              ))}
-            </View>
-          ) : null}
+        <TmdbScore vote={vote} />
 
-          <View style={styles.ratingActionsRow}>
-            <RatingRing value={vote ?? 0} size={52} />
-          </View>
-          {actions}
-
-          {overview ? (
-            <View style={{ marginTop: spacing[4] }}>
-              <ThemedText variant="display" style={{ fontSize: 16 }}>
-                Overview
-              </ThemedText>
-              <ThemedText variant="muted" style={{ marginTop: spacing[1], lineHeight: 20 }}>
-                {overview}
-              </ThemedText>
-            </View>
-          ) : null}
-
-          {extra}
-        </View>
+        {actions ? <View style={styles.actions}>{actions}</View> : null}
+        {extra}
       </View>
+
+      <Overview tagline={tagline} overview={overview} />
+
+      {genres?.length ? (
+        <View style={styles.genreRow}>
+          {genres.map((g) => (
+            <View key={g.id} style={styles.genreChip}>
+              <ThemedText style={styles.genreText}>{g.name}</ThemedText>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** One round button inside the action bar; `active` paints it with the soft orange wash. */
+function ActionButton({
+  active,
+  onPress,
+  children,
+  label,
+}: {
+  active?: boolean;
+  onPress?: () => void;
+  children: React.ReactNode;
+  label: string;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityLabel={label}
+      hitSlop={4}
+      style={({ pressed }) => [styles.actionBtn, active && styles.actionBtnActive, pressed && { opacity: 0.7 }]}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+/**
+ * Moviebase's pill-shaped action bar under the title: watched, watchlist, lists, trailer.
+ * `listTrigger` wraps the list button in whatever opens the tracker sheet.
+ */
+export function DetailActionBar({
+  watched,
+  watchlist,
+  inLists,
+  onToggleWatched,
+  onToggleWatchlist,
+  renderListTrigger,
+  onTrailer,
+}: {
+  watched: boolean;
+  watchlist: boolean;
+  inLists: boolean;
+  onToggleWatched: () => void;
+  onToggleWatchlist: () => void;
+  renderListTrigger: (button: React.ReactNode) => React.ReactNode;
+  onTrailer?: () => void;
+}) {
+  const tint = (on: boolean) => (on ? colors.primary : colors.foreground);
+  return (
+    <View style={styles.actionBar}>
+      <ActionButton label={watched ? "Remove from watched" : "Mark watched"} active={watched} onPress={onToggleWatched}>
+        <Check size={24} color={tint(watched)} strokeWidth={2.4} />
+      </ActionButton>
+      <ActionButton label={watchlist ? "Remove from watchlist" : "Add to watchlist"} active={watchlist} onPress={onToggleWatchlist}>
+        <Bookmark size={22} color={tint(watchlist)} fill={watchlist ? colors.primary : "transparent"} strokeWidth={2.2} />
+      </ActionButton>
+      {renderListTrigger(
+        <View style={[styles.actionBtn, inLists && styles.actionBtnActive]}>
+          <ListPlus size={23} color={tint(inLists)} strokeWidth={2.2} />
+        </View>,
+      )}
+      {onTrailer ? (
+        <ActionButton label="Play trailer" onPress={onTrailer}>
+          <Play size={21} color={colors.foreground} fill={colors.foreground} />
+        </ActionButton>
+      ) : null}
+    </View>
+  );
+}
+
+/** Small outlined pills under the action bar, e.g. "Watched", "In watchlist", list names. */
+export function StatusPills({ items }: { items: { icon?: React.ReactNode; label: string }[] }) {
+  if (!items.length) return null;
+  return (
+    <View style={styles.pillRow}>
+      {items.map((p) => (
+        <View key={p.label} style={styles.pill}>
+          {p.icon}
+          <ThemedText style={styles.pillText}>{p.label}</ThemedText>
+        </View>
+      ))}
     </View>
   );
 }
@@ -154,35 +274,33 @@ export function CastRow({
 
   return (
     <View style={styles.section}>
-      <ThemedText variant="display" style={styles.sectionTitle}>
-        Top billed cast
-      </ThemedText>
+      <SectionHeader title="Cast" size="md" />
       <FlatList
         horizontal
         showsHorizontalScrollIndicator={false}
         data={cast.slice(0, 18)}
         keyExtractor={(p, i) => `${p.id}-${i}`}
-        contentContainerStyle={{ paddingHorizontal: spacing[4], gap: spacing[3] }}
+        contentContainerStyle={{ paddingHorizontal: spacing[4], gap: spacing[4] }}
         renderItem={({ item: p }) => (
           <Pressable style={styles.castCard} onPress={() => router.push(`/person/${p.id}`)}>
-            {p.profile_path ? (
-              <Image source={{ uri: IMG(p.profile_path, "w185") ?? "" }} style={styles.castImage} contentFit="cover" />
-            ) : (
-              <View style={[styles.castImage, { alignItems: "center", justifyContent: "center" }]}>
-                <ThemedText variant="muted" style={{ fontSize: 11 }}>
-                  No photo
-                </ThemedText>
-              </View>
-            )}
-            <PersonFavoriteButton personId={p.id} personName={p.name} profilePath={p.profile_path} style={styles.castFav} />
-            <View style={{ padding: spacing[2] }}>
-              <ThemedText numberOfLines={1} style={{ fontSize: 13, fontFamily: "Sora_500Medium" }}>
-                {p.name}
-              </ThemedText>
-              <ThemedText variant="muted" numberOfLines={1} style={{ fontSize: 11 }}>
-                {p.character}
-              </ThemedText>
+            <View>
+              {p.profile_path ? (
+                <Image source={{ uri: IMG(p.profile_path, "w185") ?? "" }} style={styles.castImage} contentFit="cover" />
+              ) : (
+                <View style={[styles.castImage, { alignItems: "center", justifyContent: "center" }]}>
+                  <ThemedText variant="muted" style={{ fontSize: 22, fontFamily: fonts.sansBold }}>
+                    {p.name.slice(0, 1)}
+                  </ThemedText>
+                </View>
+              )}
+              <PersonFavoriteButton personId={p.id} personName={p.name} profilePath={p.profile_path} style={styles.castFav} />
             </View>
+            <ThemedText numberOfLines={1} style={styles.castName}>
+              {p.name}
+            </ThemedText>
+            <ThemedText variant="muted" numberOfLines={1} style={styles.castRole}>
+              {p.character}
+            </ThemedText>
           </Pressable>
         )}
       />
@@ -193,12 +311,14 @@ export function CastRow({
 export function FactPanel({ items }: { items: { label: string; value: React.ReactNode }[] }) {
   return (
     <View style={styles.factPanel}>
-      {items.map((i) => (
-        <View key={i.label} style={styles.factPanelItem}>
-          <ThemedText variant="label">{i.label}</ThemedText>
-          <View style={{ marginTop: spacing[1] }}>
+      {items.map((i, idx) => (
+        <View key={i.label} style={[styles.factPanelItem, idx > 0 && styles.factPanelDivider]}>
+          <ThemedText variant="muted" style={{ fontSize: 14 }}>
+            {i.label}
+          </ThemedText>
+          <View style={{ flexShrink: 1, alignItems: "flex-end" }}>
             {typeof i.value === "string" ? (
-              <ThemedText style={{ fontFamily: "Sora_500Medium" }}>{i.value}</ThemedText>
+              <ThemedText style={{ fontFamily: fonts.sansMedium, textAlign: "right" }}>{i.value}</ThemedText>
             ) : (
               i.value
             )}
@@ -220,60 +340,105 @@ export function BackLink({ label }: { label: string }) {
 }
 
 const styles = StyleSheet.create({
-  backdropWrap: { height: 260, width: "100%" },
-  body: {
-    paddingHorizontal: spacing[4],
-    marginTop: -80,
-    flexDirection: "row",
-    gap: spacing[4],
-  },
-  posterWrap: { width: 110 },
-  poster: {
-    width: 110,
-    height: 165,
+  artWrap: { position: "absolute", top: 0, left: 0, right: 0, overflow: "hidden" },
+  head: { alignItems: "center", paddingHorizontal: spacing[4] },
+  posterShadow: {
     borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.card,
+    shadowColor: "#000",
+    shadowOpacity: 0.6,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 14,
   },
-  info: { flex: 1, minWidth: 0 },
-  titleText: { fontSize: 26, lineHeight: 28 },
-  logo: { height: 56, width: "100%" },
-  factsRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing[2], marginTop: spacing[3] },
-  factItem: { flexDirection: "row" },
-  genreRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing[2], marginTop: spacing[3] },
-  genreChip: {
+  poster: { width: "100%", height: "100%", borderRadius: radius.xl },
+  titleText: {
+    marginTop: spacing[5],
+    fontFamily: fonts.sansBold,
+    fontSize: 28,
+    lineHeight: 34,
+    textAlign: "center",
+    color: colors.foreground,
+  },
+  factsRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", marginTop: spacing[2] },
+  factItem: { flexDirection: "row", alignItems: "center" },
+  factText: { fontSize: 15 },
+  scoreRow: { flexDirection: "row", alignItems: "center", gap: spacing[2], marginTop: spacing[3] },
+  tmdbBadge: { backgroundColor: "#01b4e4", borderRadius: 4, paddingHorizontal: 4, paddingVertical: 1 },
+  tmdbBadgeText: { fontSize: 10, fontFamily: fonts.sansBold, color: "#0d253f", letterSpacing: 0.3 },
+  scoreText: { fontFamily: fonts.sansMedium, fontSize: 16 },
+  actions: { marginTop: spacing[5], alignItems: "center" },
+  actionBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing[3],
+    padding: 7,
+    borderRadius: radius.full,
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: "rgba(255,255,255,0.12)",
+  },
+  actionBtn: {
+    width: 58,
+    height: 58,
+    borderRadius: radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  actionBtnActive: { backgroundColor: colors.primarySoft },
+  pillRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: spacing[2], marginTop: spacing[3] },
+  pill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.16)",
+    backgroundColor: colors.card,
     borderRadius: radius.full,
     paddingHorizontal: spacing[3],
-    paddingVertical: spacing[1],
+    paddingVertical: 5,
   },
-  ratingActionsRow: { marginTop: spacing[4] },
-  section: { paddingVertical: spacing[5] },
-  sectionTitle: { fontSize: 20, marginBottom: spacing[3], paddingHorizontal: spacing[4] },
-  castCard: {
-    width: 120,
+  pillText: { fontSize: 13, fontFamily: fonts.sansMedium, color: colors.mutedForeground, textTransform: "capitalize" },
+  overview: { paddingHorizontal: spacing[4], marginTop: spacing[6] },
+  tagline: { fontFamily: fonts.sansBold, fontSize: 16, marginBottom: spacing[2] },
+  overviewText: { fontSize: 15, lineHeight: 22 },
+  moreChip: {
+    alignSelf: "flex-end",
+    marginTop: -2,
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing[2],
+    paddingVertical: 2,
+  },
+  moreText: { fontFamily: fonts.sansBold, fontSize: 13, color: colors.primary },
+  genreRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing[2.5], marginTop: spacing[4], paddingHorizontal: spacing[4] },
+  genreChip: {
+    backgroundColor: colors.card,
     borderRadius: radius.lg,
-    overflow: "hidden",
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+    paddingHorizontal: spacing[4],
+    paddingVertical: spacing[2.5],
   },
-  castImage: { width: "100%", aspectRatio: 2 / 3, backgroundColor: colors.surface2 },
-  castFav: { position: "absolute", right: spacing[2], top: spacing[2] },
+  genreText: { fontSize: 15 },
+  section: { paddingTop: spacing[6] },
+  castCard: { width: 96, alignItems: "center" },
+  castImage: { width: 88, height: 88, borderRadius: radius.full, backgroundColor: colors.card },
+  castFav: { position: "absolute", right: -2, bottom: -2 },
+  castName: { marginTop: spacing[2], fontSize: 14, fontFamily: fonts.sansMedium, textAlign: "center" },
+  castRole: { fontSize: 12, textAlign: "center" },
   factPanel: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing[4],
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.card,
     borderRadius: radius.xl,
-    padding: spacing[4],
+    paddingHorizontal: spacing[4],
     marginHorizontal: spacing[4],
   },
-  factPanelItem: { minWidth: "40%" },
+  factPanelItem: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: spacing[4],
+    paddingVertical: 14,
+  },
+  factPanelDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.10)" },
   backLink: { flexDirection: "row", alignItems: "center", paddingHorizontal: spacing[4], paddingVertical: spacing[2] },
   favButton: {
     width: 28,
@@ -281,6 +446,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(4,4,5,0.8)",
+    backgroundColor: "rgba(21,25,31,0.85)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.12)",
   },
 });

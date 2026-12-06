@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { ThemedText } from "@/components/ui/themed-text";
 import { TrackerGrid } from "@/components/tracker-grid";
-import { colors, radius, spacing } from "@/constants/theme";
+import { colors, fonts, radius, spacing, TAB_BAR_CLEARANCE } from "@/constants/theme";
 import { IMG } from "@/lib/tmdb";
 import { toast } from "@/lib/toast";
 import { useFavoriteActorActions, useFavoriteActors, type FavoriteActorRow } from "@/lib/favorites";
@@ -129,7 +129,7 @@ function ListsSection() {
         <Button rounded size="sm" onPress={() => setOpen(true)}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[1] }}>
             <Plus size={14} color={colors.primaryForeground} />
-            <ThemedText style={{ color: colors.primaryForeground, fontFamily: "Sora_600SemiBold", fontSize: 13 }}>
+            <ThemedText style={{ color: colors.primaryForeground, fontFamily: "Roboto_600SemiBold", fontSize: 13 }}>
               New list
             </ThemedText>
           </View>
@@ -153,7 +153,7 @@ function ListsSection() {
         <View style={{ paddingHorizontal: spacing[4], gap: spacing[3] }}>
           {lists.map((l) => (
             <Pressable key={l.name} style={styles.listCard} onPress={() => router.push(`/lists/${l.name}`)}>
-              <ThemedText variant="display" style={{ fontSize: 18, textTransform: "capitalize" }}>
+              <ThemedText style={{ fontSize: 18, fontFamily: fonts.sansBold, textTransform: "capitalize" }}>
                 {l.name}
               </ThemedText>
               <ThemedText variant="muted" style={{ marginTop: 2 }}>
@@ -214,7 +214,7 @@ function FavoriteActorCard({ actor, width }: { actor: FavoriteActorRow; width: n
   return (
     <View style={{ width }}>
       <Pressable onPress={() => router.push(`/person/${actor.actor_id}`)}>
-        <View style={[styles.favPoster, { width, height: width * 1.5 }]}>
+        <View style={[styles.favPoster, { width, height: width }]}>
           {photo ? (
             <Image source={{ uri: photo }} style={{ width: "100%", height: "100%" }} contentFit="cover" />
           ) : (
@@ -226,7 +226,7 @@ function FavoriteActorCard({ actor, width }: { actor: FavoriteActorRow; width: n
         <Pressable style={styles.favRemove} onPress={() => remove.mutate(actor.actor_id)}>
           <Heart size={14} color={colors.foreground} fill={colors.foreground} />
         </Pressable>
-        <ThemedText numberOfLines={1} style={{ marginTop: spacing[2], fontSize: 13, fontFamily: "Sora_500Medium" }}>
+        <ThemedText numberOfLines={1} style={{ marginTop: spacing[2], fontSize: 14, fontFamily: "Roboto_500Medium", textAlign: "center" }}>
           {actor.actor_name}
         </ThemedText>
       </Pressable>
@@ -252,7 +252,7 @@ function FavoritesSection() {
       {isLoading ? (
         <View style={{ paddingHorizontal: spacing[4], flexDirection: "row", gap: spacing[3], flexWrap: "wrap" }}>
           {Array.from({ length: 6 }).map((_, i) => (
-            <Shimmer key={i} style={{ width: CARD_WIDTH, height: CARD_WIDTH * 1.5, borderRadius: radius.lg }} />
+            <Shimmer key={i} style={{ width: CARD_WIDTH, height: CARD_WIDTH, borderRadius: radius.full }} />
           ))}
         </View>
       ) : rows.length === 0 ? (
@@ -266,6 +266,7 @@ function FavoritesSection() {
           keyExtractor={(a) => a.id}
           columnWrapperStyle={{ gap: spacing[3], paddingHorizontal: spacing[4] }}
           ItemSeparatorComponent={() => <View style={{ height: spacing[3] }} />}
+          contentContainerStyle={{ paddingBottom: TAB_BAR_CLEARANCE }}
           renderItem={({ item }) => <FavoriteActorCard actor={item} width={CARD_WIDTH} />}
         />
       )}
@@ -286,7 +287,7 @@ export default function LibraryScreen() {
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.background }}>
       <View style={styles.topSegmentWrap}>
-        <SegmentedTabs value={section} onChange={setSection} options={SECTIONS} />
+        <SegmentedTabs stretch value={section} onChange={setSection} options={SECTIONS} />
       </View>
       {section === "watchlist" && <WatchlistSection />}
       {section === "history" && <HistorySection />}
@@ -297,40 +298,34 @@ export default function LibraryScreen() {
 }
 
 const styles = StyleSheet.create({
-  topSegmentWrap: { paddingHorizontal: spacing[4], paddingBottom: spacing[3] },
+  topSegmentWrap: { paddingHorizontal: spacing[4], paddingTop: spacing[3], paddingBottom: spacing[5] },
   sectionHeader: {
     flexDirection: "row",
-    alignItems: "flex-end",
+    alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: spacing[4],
-    marginBottom: spacing[3],
+    marginBottom: spacing[4],
   },
-  sectionTitle: { fontSize: 26 },
+  sectionTitle: { fontFamily: fonts.sansBold, fontSize: 26, marginBottom: 2 },
   subTabsWrap: { paddingHorizontal: spacing[4], marginBottom: spacing[4] },
   emptyPanel: {
     alignItems: "center",
     paddingVertical: spacing[16],
     marginHorizontal: spacing[4],
-    borderRadius: radius.xl,
+    borderRadius: radius["2xl"],
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   listCard: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.xl,
+    backgroundColor: colors.card,
+    borderRadius: radius["2xl"],
     padding: spacing[4],
   },
   listCardMeta: { flexDirection: "row", gap: spacing[4], marginTop: spacing[3] },
   listCardMetaItem: { flexDirection: "row", alignItems: "center", gap: spacing[1.5] },
   favPoster: {
-    borderRadius: radius.lg,
+    borderRadius: radius.full,
     overflow: "hidden",
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.card,
   },
   favRemove: {
     position: "absolute",
@@ -341,6 +336,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(4,4,5,0.85)",
+    backgroundColor: "rgba(21,25,31,0.85)",
   },
 });

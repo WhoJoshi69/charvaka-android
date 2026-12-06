@@ -14,14 +14,13 @@ export function Input({ style, ...rest }: TextInputProps) {
 
 const styles = StyleSheet.create({
   base: {
-    height: 44,
+    height: 48,
     borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderWidth: 0,
+    backgroundColor: colors.surface2,
     paddingHorizontal: spacing[4],
     color: colors.foreground,
-    fontFamily: "Sora_400Regular",
-    fontSize: 14,
+    fontFamily: "Roboto_400Regular",
+    fontSize: 15,
   },
 });

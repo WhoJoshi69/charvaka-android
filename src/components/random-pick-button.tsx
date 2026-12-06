@@ -73,7 +73,7 @@ export function RandomPickButton({ rows }: { rows: TrackerRow[] }) {
                 onTouchEnd={goToDetail}
               />
               <View style={{ alignItems: "center", marginTop: spacing[3] }}>
-                <ThemedText onPress={goToDetail} style={{ fontSize: 16, fontFamily: "Sora_600SemiBold" }}>
+                <ThemedText onPress={goToDetail} style={{ fontSize: 16, fontFamily: "Roboto_600SemiBold" }}>
                   {titleOf(data)}
                 </ThemedText>
                 <ThemedText variant="muted" style={{ marginTop: 2 }}>

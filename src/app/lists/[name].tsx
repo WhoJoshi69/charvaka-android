@@ -3,7 +3,6 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Alert, ScrollView, StyleSheet, View } from "react-native";
 import { Pencil, Trash2 } from "lucide-react-native";
 
-import { BackLink } from "@/components/detail-parts";
 import { RandomPickButton } from "@/components/random-pick-button";
 import { TrackerGrid } from "@/components/tracker-grid";
 import { Button } from "@/components/ui/button";
@@ -11,7 +10,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader } from "@/components/
 import { Input } from "@/components/ui/input";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { ThemedText } from "@/components/ui/themed-text";
-import { spacing } from "@/constants/theme";
+import { colors, spacing } from "@/constants/theme";
 import { toast } from "@/lib/toast";
 import { useTracker, useTrackerActions } from "@/lib/tracker";
 
@@ -46,12 +45,10 @@ export default function ListDetail() {
 
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: spacing[10] }}>
-      <BackLink label="All lists" />
-
       <View style={styles.header}>
         <View>
           <ThemedText variant="eyebrow">List</ThemedText>
-          <ThemedText variant="display" style={{ fontSize: 30, textTransform: "capitalize" }}>
+          <ThemedText style={{ fontSize: 30, fontFamily: "Roboto_700Bold", textTransform: "capitalize" }}>
             {name}
           </ThemedText>
           <ThemedText variant="muted">
@@ -61,10 +58,10 @@ export default function ListDetail() {
         <View style={styles.actionsRow}>
           <RandomPickButton rows={rows.filter((r) => r.listName === name)} />
           <Button variant="secondary" size="icon" onPress={() => setRenaming(true)}>
-            <Pencil size={16} color="#f5f5f6" />
+            <Pencil size={18} color={colors.foreground} />
           </Button>
           <Button variant="secondary" size="icon" onPress={confirmDelete}>
-            <Trash2 size={16} color="#f5f5f6" />
+            <Trash2 size={18} color={colors.foreground} />
           </Button>
         </View>
       </View>

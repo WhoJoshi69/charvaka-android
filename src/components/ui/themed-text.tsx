@@ -9,26 +9,21 @@ export function ThemedText({ variant = "body", style, ...rest }: TextProps & { v
 }
 
 const variantStyles = {
-  body: { fontFamily: fonts.sans, color: colors.foreground, fontSize: 14 },
-  muted: { fontFamily: fonts.sans, color: colors.mutedForeground, fontSize: 13 },
+  body: { fontFamily: fonts.sans, color: colors.foreground, fontSize: 15 },
+  muted: { fontFamily: fonts.sans, color: colors.mutedForeground, fontSize: 14 },
   display: {
     fontFamily: fonts.display,
     color: colors.foreground,
-    textTransform: "uppercase" as const,
-    letterSpacing: 0.5,
+    letterSpacing: -0.2,
   },
   eyebrow: {
-    fontFamily: "Sora_600SemiBold",
+    fontFamily: fonts.sansBold,
     color: colors.primary,
-    fontSize: 11,
-    letterSpacing: 2.5,
-    textTransform: "uppercase" as const,
+    fontSize: 12,
   },
   label: {
-    fontFamily: "Sora_600SemiBold",
+    fontFamily: fonts.sansMedium,
     color: colors.mutedForeground,
-    fontSize: 10,
-    letterSpacing: 1.5,
-    textTransform: "uppercase" as const,
+    fontSize: 12,
   },
 };

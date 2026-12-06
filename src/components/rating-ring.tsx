@@ -47,10 +47,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 999,
-    backgroundColor: "rgba(4,4,5,0.85)",
+    backgroundColor: "rgba(21,25,31,0.85)",
   },
   label: {
     position: "absolute",
-    fontFamily: "Sora_600SemiBold",
+    fontFamily: "Roboto_600SemiBold",
   },
 });

@@ -70,7 +70,7 @@ function FilmographyCard({ item, roleLabel, index }: { item: PersonCreditItem; r
           {item.vote_average ? (
             <View style={styles.filmRating}>
               <Star size={10} color={colors.primary} fill={colors.primary} />
-              <ThemedText style={{ fontSize: 10, fontFamily: "Sora_600SemiBold" }}>{item.vote_average.toFixed(1)}</ThemedText>
+              <ThemedText style={{ fontSize: 10, fontFamily: "Roboto_600SemiBold" }}>{item.vote_average.toFixed(1)}</ThemedText>
             </View>
           ) : null}
           <TrackerMenu
@@ -84,7 +84,7 @@ function FilmographyCard({ item, roleLabel, index }: { item: PersonCreditItem; r
             }
           />
         </View>
-        <ThemedText numberOfLines={1} style={{ marginTop: spacing[1.5], fontSize: 12, fontFamily: "Sora_500Medium" }}>
+        <ThemedText numberOfLines={1} style={{ marginTop: spacing[1.5], fontSize: 12, fontFamily: "Roboto_500Medium" }}>
           {titleOf(item)}
         </ThemedText>
         <ThemedText variant="muted" numberOfLines={1} style={{ fontSize: 11 }}>
@@ -144,13 +144,13 @@ export default function PersonPage() {
           {person.known_for_department ? (
             <View>
               <ThemedText variant="label">Known for</ThemedText>
-              <ThemedText style={{ fontFamily: "Sora_500Medium" }}>{person.known_for_department}</ThemedText>
+              <ThemedText style={{ fontFamily: "Roboto_500Medium" }}>{person.known_for_department}</ThemedText>
             </View>
           ) : null}
           {person.birthday ? (
             <View>
               <ThemedText variant="label">{person.deathday ? "Lifespan" : "Birthday"}</ThemedText>
-              <ThemedText style={{ fontFamily: "Sora_500Medium", fontSize: 12 }}>
+              <ThemedText style={{ fontFamily: "Roboto_500Medium", fontSize: 12 }}>
                 {person.birthday}
                 {person.deathday ? ` – ${person.deathday}` : ""}
                 {yearsActive !== null ? ` (${yearsActive}${person.deathday ? "" : " yrs"})` : ""}
@@ -161,13 +161,13 @@ export default function PersonPage() {
       </View>
 
       <View style={styles.nameRow}>
-        <ThemedText variant="display" style={{ fontSize: 26, flexShrink: 1 }}>
+        <ThemedText style={{ fontSize: 28, fontFamily: "Roboto_700Bold", flexShrink: 1 }}>
           {person.name}
         </ThemedText>
         <Button variant={favorited ? "default" : "secondary"} rounded size="sm" disabled={busy} onPress={toggleFavorite}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
             <Heart size={14} color={favorited ? colors.primaryForeground : colors.foreground} fill={favorited ? colors.primaryForeground : "transparent"} />
-            <ThemedText style={{ fontSize: 12, fontFamily: "Sora_600SemiBold", color: favorited ? colors.primaryForeground : colors.foreground }}>
+            <ThemedText style={{ fontSize: 12, fontFamily: "Roboto_600SemiBold", color: favorited ? colors.primaryForeground : colors.foreground }}>
               {favorited ? "Favourited" : "Favourite"}
             </ThemedText>
           </View>
@@ -186,10 +186,8 @@ export default function PersonPage() {
 
       {person.biography ? (
         <View style={{ marginTop: spacing[5] }}>
-          <ThemedText variant="display" style={{ fontSize: 16 }}>
-            Biography
-          </ThemedText>
-          <ThemedText variant="muted" style={{ marginTop: spacing[1], lineHeight: 20 }}>
+          <ThemedText style={{ fontSize: 19, fontFamily: "Roboto_700Bold" }}>Biography</ThemedText>
+          <ThemedText variant="muted" style={{ marginTop: spacing[2], fontSize: 15, lineHeight: 22 }}>
             {person.biography}
           </ThemedText>
         </View>
@@ -197,9 +195,7 @@ export default function PersonPage() {
 
       <View style={{ marginTop: spacing[6] }}>
         <View style={styles.filmographyHeader}>
-          <ThemedText variant="display" style={{ fontSize: 16 }}>
-            Filmography
-          </ThemedText>
+          <ThemedText style={{ fontSize: 19, fontFamily: "Roboto_700Bold" }}>Filmography</ThemedText>
         </View>
         <SegmentedTabs
           value={tab}
@@ -228,17 +224,15 @@ export default function PersonPage() {
 
 const styles = StyleSheet.create({
   loading: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.background },
-  profileRow: { flexDirection: "row", gap: spacing[4] },
-  profileImage: { width: 100, height: 150, borderRadius: radius.xl },
+  profileRow: { flexDirection: "row", alignItems: "center", gap: spacing[4] },
+  profileImage: { width: 120, height: 120, borderRadius: radius.full },
   nameRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing[3], marginTop: spacing[4] },
   filmographyHeader: { marginBottom: spacing[3] },
   filmGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing[3], marginTop: spacing[4] },
   filmPoster: {
     borderRadius: radius.lg,
     overflow: "hidden",
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.card,
   },
   filmBadgeTop: { position: "absolute", left: spacing[1.5], top: spacing[1.5] },
   filmRating: {
@@ -248,7 +242,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 2,
-    backgroundColor: "rgba(4,4,5,0.8)",
+    backgroundColor: "rgba(21,25,31,0.8)",
     borderRadius: radius.full,
     paddingHorizontal: 5,
     paddingVertical: 1,
@@ -262,6 +256,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(4,4,5,0.85)",
+    backgroundColor: "rgba(21,25,31,0.85)",
   },
 });

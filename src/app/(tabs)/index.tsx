@@ -1,140 +1,141 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { ScrollView, StyleSheet, View } from "react-native";
-import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
+import { FlatList, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Bookmark, Info } from "lucide-react-native";
+import { Search, UserRound } from "lucide-react-native";
 
+import { BackdropRow } from "@/components/backdrop-card";
 import { MediaRow } from "@/components/media-row";
-import { TrackerMenu } from "@/components/tracker-menu";
-import { Button } from "@/components/ui/button";
+import { TrackerCard } from "@/components/tracker-grid";
+import { CircleButton } from "@/components/ui/circle-button";
+import { SectionHeader } from "@/components/ui/section-header";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
-import { ThemedText } from "@/components/ui/themed-text";
-import { Shimmer } from "@/components/shimmer";
-import { colors, spacing } from "@/constants/theme";
-import { IMG, dateOf, feeds, kindOf, titleOf, type TmdbItem } from "@/lib/tmdb";
-import { rowFromItem } from "@/lib/tracker";
+import { colors, spacing, TAB_BAR_CLEARANCE } from "@/constants/theme";
+import { feeds } from "@/lib/tmdb";
+import { WATCHLIST, useTracker } from "@/lib/tracker";
 
-function Hero({ item }: { item: TmdbItem }) {
+const POSTER_WIDTH = 120;
+
+/** The user's own watchlist, first on Home the way Moviebase leads with your shows. */
+function WatchlistRow({ mode }: { mode: "movies" | "tv" }) {
   const router = useRouter();
-  const kind = kindOf(item);
-  const backdrop = IMG(item.backdrop_path, "original");
+  const { rows } = useTracker();
+  const mine = useMemo(
+    () =>
+      rows
+        .filter((r) => r.listName === WATCHLIST && (mode === "movies" ? r.mediaType === "movie" : r.mediaType === "show"))
+        .slice(0, 15),
+    [rows, mode],
+  );
+  if (!mine.length) return null;
 
   return (
-    <View style={styles.hero}>
-      {backdrop ? <Image source={{ uri: backdrop }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
-      <LinearGradient colors={["transparent", "rgba(4,4,5,0.75)", colors.background]} style={StyleSheet.absoluteFill} />
-
-      <View style={styles.heroContent}>
-        <ThemedText variant="eyebrow">Trending now</ThemedText>
-        <ThemedText variant="display" style={styles.heroTitle} numberOfLines={2}>
-          {titleOf(item)}
-        </ThemedText>
-        <View style={styles.heroMetaRow}>
-          <ThemedText style={{ fontFamily: "Sora_600SemiBold" }}>★ {item.vote_average?.toFixed(1)}</ThemedText>
-          <ThemedText variant="muted">{dateOf(item).slice(0, 4)}</ThemedText>
-          <ThemedText variant="muted">{kind === "movie" ? "Movie" : "TV series"}</ThemedText>
-        </View>
-        {item.overview ? (
-          <ThemedText variant="muted" numberOfLines={3} style={{ marginTop: spacing[2] }}>
-            {item.overview}
-          </ThemedText>
-        ) : null}
-        <View style={styles.heroActions}>
-          <Button rounded onPress={() => router.push(kind === "movie" ? `/movie/${item.id}` : `/tv/${item.id}`)}>
-            <View style={styles.buttonContent}>
-              <Info size={16} color={colors.primaryForeground} />
-              <ThemedText style={{ color: colors.primaryForeground, fontFamily: "Sora_600SemiBold" }}>
-                View details
-              </ThemedText>
-            </View>
-          </Button>
-          <TrackerMenu
-            tmdbId={item.id}
-            mediaType={kind === "movie" ? "movie" : "show"}
-            makeRow={(list) => rowFromItem(item, kind, list)}
-            trigger={
-              <Button variant="secondary" rounded>
-                <View style={styles.buttonContent}>
-                  <Bookmark size={16} color={colors.foreground} />
-                  <ThemedText style={{ fontFamily: "Sora_600SemiBold" }}>Track</ThemedText>
-                </View>
-              </Button>
-            }
-          />
-        </View>
-      </View>
+    <View style={styles.section}>
+      <SectionHeader title="Watchlist" onPress={() => router.push("/library")} />
+      <FlatList
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        data={mine}
+        keyExtractor={(r) => `${r.mediaType}-${r.tmdbId}`}
+        contentContainerStyle={{ paddingHorizontal: spacing[4], gap: spacing[3] }}
+        renderItem={({ item }) => (
+          <TrackerCard row={item} listName={WATCHLIST} width={POSTER_WIDTH} removable={false} />
+        )}
+      />
     </View>
   );
 }
 
-function MoviesDiscover() {
+function MoviesHome() {
   const trending = useQuery({ queryKey: ["feed", "trending"], queryFn: feeds.trending, staleTime: 6e5 });
   const popular = useQuery({ queryKey: ["feed", "popularMovies"], queryFn: feeds.popularMovies, staleTime: 6e5 });
   const theatres = useQuery({ queryKey: ["feed", "inTheatres"], queryFn: feeds.inTheatres, staleTime: 6e5 });
   const soon = useQuery({ queryKey: ["feed", "comingSoon"], queryFn: feeds.comingSoon, staleTime: 6e5 });
   const topRated = useQuery({ queryKey: ["feed", "topRatedMovies"], queryFn: feeds.topRatedMovies, staleTime: 6e5 });
 
-  const hero = trending.data?.results?.find((i) => i.backdrop_path);
-
   return (
     <>
-      {hero ? <Hero item={hero} /> : <Shimmer style={styles.hero} />}
-      <MediaRow eyebrow="This week" title="Trending" items={trending.data?.results} isLoading={trending.isLoading} />
-      <MediaRow eyebrow="Now showing" title="In theatres" kind="movie" items={theatres.data?.results} isLoading={theatres.isLoading} />
-      <MediaRow eyebrow="Everyone's watching" title="Popular movies" kind="movie" items={popular.data?.results} isLoading={popular.isLoading} />
-      <MediaRow eyebrow="On the horizon" title="Coming soon" kind="movie" items={soon.data?.results} isLoading={soon.isLoading} />
-      <MediaRow eyebrow="All time" title="Top rated movies" kind="movie" items={topRated.data?.results} isLoading={topRated.isLoading} />
+      <WatchlistRow mode="movies" />
+      <MediaRow title="Trending" items={trending.data?.results} isLoading={trending.isLoading} />
+      <BackdropRow
+        title="Coming soon"
+        kind="movie"
+        items={soon.data?.results}
+        isLoading={soon.isLoading}
+        subtitleFor={(i) => (i.vote_average ? `★ ${i.vote_average.toFixed(1)} • Movie` : "Movie")}
+      />
+      <MediaRow title="In theatres" kind="movie" items={theatres.data?.results} isLoading={theatres.isLoading} />
+      <MediaRow title="Popular movies" kind="movie" items={popular.data?.results} isLoading={popular.isLoading} />
+      <MediaRow title="Top rated" kind="movie" items={topRated.data?.results} isLoading={topRated.isLoading} />
     </>
   );
 }
 
-function TvDiscover() {
+function TvHome() {
   const popular = useQuery({ queryKey: ["feed", "popularTv"], queryFn: feeds.popularTv, staleTime: 6e5 });
   const onAir = useQuery({ queryKey: ["feed", "onTheAir"], queryFn: feeds.onTheAir, staleTime: 6e5 });
   const today = useQuery({ queryKey: ["feed", "airingToday"], queryFn: feeds.airingToday, staleTime: 6e5 });
   const top = useQuery({ queryKey: ["feed", "topRatedTv"], queryFn: feeds.topRatedTv, staleTime: 6e5 });
 
   return (
-    <View style={{ paddingTop: spacing[4] }}>
+    <>
+      <WatchlistRow mode="tv" />
+      <BackdropRow
+        title="Airing today"
+        kind="tv"
+        items={today.data?.results}
+        isLoading={today.isLoading}
+        badgeFor={() => "Today"}
+        subtitleFor={(i) => (i.vote_average ? `★ ${i.vote_average.toFixed(1)} • TV series` : "TV series")}
+      />
       <MediaRow title="Popular" kind="tv" items={popular.data?.results} isLoading={popular.isLoading} />
       <MediaRow title="On the air" kind="tv" items={onAir.data?.results} isLoading={onAir.isLoading} />
-      <MediaRow title="Airing today" kind="tv" items={today.data?.results} isLoading={today.isLoading} />
       <MediaRow title="Top rated" kind="tv" items={top.data?.results} isLoading={top.isLoading} />
-    </View>
+    </>
   );
 }
 
-export default function DiscoverScreen() {
+export default function HomeScreen() {
+  const router = useRouter();
   const [mode, setMode] = useState<"movies" | "tv">("movies");
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: spacing[10] }}>
-        <View style={styles.segmentWrap}>
+      <ScrollView contentContainerStyle={{ paddingBottom: TAB_BAR_CLEARANCE }} showsVerticalScrollIndicator={false}>
+        <View style={styles.topBar}>
           <SegmentedTabs
             value={mode}
             onChange={setMode}
             options={[
               { value: "movies", label: "Movies" },
-              { value: "tv", label: "TV" },
+              { value: "tv", label: "TV shows" },
             ]}
           />
+          <View style={styles.topActions}>
+            <CircleButton size={48} onPress={() => router.push("/search")} accessibilityLabel="Search">
+              <Search size={22} color={colors.foreground} strokeWidth={2.2} />
+            </CircleButton>
+            <CircleButton size={48} onPress={() => router.push("/library")} accessibilityLabel="Library">
+              <UserRound size={22} color={colors.foreground} strokeWidth={2.2} />
+            </CircleButton>
+          </View>
         </View>
-        {mode === "movies" ? <MoviesDiscover /> : <TvDiscover />}
+        {mode === "movies" ? <MoviesHome /> : <TvHome />}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  segmentWrap: { paddingHorizontal: spacing[4], paddingBottom: spacing[3] },
-  hero: { height: 420, width: "100%" },
-  heroContent: { position: "absolute", bottom: 0, left: 0, right: 0, padding: spacing[4], gap: spacing[2] },
-  heroTitle: { fontSize: 34, lineHeight: 34 },
-  heroMetaRow: { flexDirection: "row", gap: spacing[3], alignItems: "center" },
-  heroActions: { flexDirection: "row", gap: spacing[3], marginTop: spacing[3] },
-  buttonContent: { flexDirection: "row", alignItems: "center", gap: spacing[2] },
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing[4],
+    paddingTop: spacing[3],
+    paddingBottom: spacing[1],
+  },
+  topActions: { flexDirection: "row", gap: spacing[2.5] },
+  section: { paddingTop: spacing[5], paddingBottom: spacing[1] },
 });

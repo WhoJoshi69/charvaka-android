@@ -4,8 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { ChevronRight, Clapperboard, Search as SearchIcon, Sparkles, Tags } from "lucide-react-native";
+import { ChevronRight, Clapperboard, Search as SearchIcon, Tags } from "lucide-react-native";
 
+import { CharvakaMark } from "@/components/charvaka-mark";
 import { Input } from "@/components/ui/input";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
@@ -97,14 +98,9 @@ export default function AiPage() {
       <View style={styles.hero}>
         <PosterWall />
         <View style={styles.iconGlow}>
-          <LinearGradient
-            colors={["#ffb04a", "#fb8a2c", "#e8541c"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.icon}
-          >
-            <Sparkles size={30} color="#fff" strokeWidth={2.2} />
-          </LinearGradient>
+          <View style={styles.icon}>
+            <CharvakaMark size={58} />
+          </View>
         </View>
         <ThemedText style={styles.title}>
           Charvaka <ThemedText style={[styles.title, { color: colors.primary }]}>AI</ThemedText>
@@ -213,13 +209,20 @@ const styles = StyleSheet.create({
   wallPoster: { width: POSTER_W, height: POSTER_H, borderRadius: radius.md, backgroundColor: colors.card },
   iconGlow: {
     padding: 6,
-    borderRadius: 30,
+    borderRadius: radius.full,
     backgroundColor: "rgba(251,138,44,0.18)",
     borderWidth: 1,
     borderColor: "rgba(251,138,44,0.35)",
     marginBottom: spacing[4],
   },
-  icon: { width: 68, height: 68, borderRadius: 24, alignItems: "center", justifyContent: "center" },
+  icon: {
+    width: 88,
+    height: 88,
+    borderRadius: radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.background,
+  },
   title: { fontSize: 34, lineHeight: 40, fontFamily: fonts.sansBold, color: "#fff" },
   lede: {
     textAlign: "center",

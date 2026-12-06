@@ -69,8 +69,18 @@ export function useFavoriteActorActions() {
       if (error) throw new Error(error.message);
       return data as FavoriteActorRow;
     },
-    onSuccess: (row) =>
-      setRows((rows) => [row, ...rows.filter((r) => r.actor_id !== row.actor_id)]),
+    // Optimistic: the heart fills on tap; the real row replaces the placeholder once saved.
+    onMutate: async (actor) => {
+      await qc.cancelQueries({ queryKey: ["favorite-actors"] });
+      const prev = qc.getQueryData<FavoriteActorRow[]>(["favorite-actors"]);
+      const temp: FavoriteActorRow = { id: `pending-${actor.actor_id}`, user_id: null, ...actor, added_at: new Date().toISOString() };
+      setRows((rows) => [temp, ...rows.filter((r) => r.actor_id !== actor.actor_id)]);
+      return { prev };
+    },
+    onSuccess: (row) => setRows((rows) => [row, ...rows.filter((r) => r.actor_id !== row.actor_id)]),
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(["favorite-actors"], ctx.prev);
+    },
   });
 
   const remove = useMutation({
@@ -79,7 +89,15 @@ export function useFavoriteActorActions() {
       if (error) throw new Error(error.message);
       return actorId;
     },
-    onSuccess: (actorId) => setRows((rows) => rows.filter((r) => r.actor_id !== actorId)),
+    onMutate: async (actorId) => {
+      await qc.cancelQueries({ queryKey: ["favorite-actors"] });
+      const prev = qc.getQueryData<FavoriteActorRow[]>(["favorite-actors"]);
+      setRows((rows) => rows.filter((r) => r.actor_id !== actorId));
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(["favorite-actors"], ctx.prev);
+    },
   });
 
   return { add, remove };

@@ -12,10 +12,13 @@ const DISMISS_DISTANCE = 90;
 export function ActionSheet({
   open,
   onOpenChange,
+  onClosed,
   children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Runs once the close animation has finished: put heavy work here so it can't stall the slide-out. */
+  onClosed?: () => void;
   children: React.ReactNode;
 }) {
   const { height } = useWindowDimensions();
@@ -30,7 +33,10 @@ export function ActionSheet({
       Animated.spring(progress, { toValue: 1, damping: 22, stiffness: 240, mass: 0.9, useNativeDriver: true }).start();
     } else if (mounted) {
       Animated.timing(progress, { toValue: 0, duration: 200, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(
-        ({ finished }) => finished && setMounted(false),
+        ({ finished }) => {
+          if (finished) setMounted(false);
+          onClosed?.();
+        },
       );
     }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps

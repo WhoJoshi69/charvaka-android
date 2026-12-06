@@ -35,8 +35,8 @@ export default function ListDetail() {
       {
         text: "Delete list",
         style: "destructive",
-        onPress: async () => {
-          await deleteList.mutateAsync(name);
+        onPress: () => {
+          deleteList.mutate(name, { onError: (e) => toast.error(e instanceof Error ? e.message : "Couldn't save that change") });
           toast.success(`Deleted "${name}"`);
           router.replace("/library");
         },
@@ -109,9 +109,9 @@ export default function ListDetail() {
             <Button
               rounded
               disabled={!newName.trim() || newName.trim() === name}
-              onPress={async () => {
+              onPress={() => {
                 const to = newName.trim();
-                await renameList.mutateAsync({ from: name, to });
+                renameList.mutate({ from: name, to }, { onError: (e) => toast.error(e instanceof Error ? e.message : "Couldn't save that change") });
                 setRenaming(false);
                 toast.success(`Renamed to "${to}"`);
                 router.replace(`/lists/${to}`);

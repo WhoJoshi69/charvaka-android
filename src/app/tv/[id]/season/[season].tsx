@@ -54,9 +54,9 @@ export default function SeasonPage() {
   const watchedCount = seasonData.episodes.filter((e) => status(e.id, "episode").watched).length;
   const pct = seasonData.episodes.length ? Math.round((watchedCount / seasonData.episodes.length) * 100) : 0;
 
-  const markAll = async () => {
+  const markAll = () => {
     for (const ep of seasonData.episodes) {
-      if (!status(ep.id, "episode").watched) await add.mutateAsync(rowFromEpisode(ep, show, WATCHED));
+      if (!status(ep.id, "episode").watched) add.mutate(rowFromEpisode(ep, show, WATCHED));
     }
   };
 
@@ -100,7 +100,7 @@ export default function SeasonPage() {
             </View>
           ) : null}
           <View style={{ paddingHorizontal: spacing[4], marginBottom: spacing[4] }}>
-            <Button rounded onPress={markAll} disabled={add.isPending || pct === 100}>
+            <Button rounded onPress={markAll} disabled={pct === 100}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <CheckCheck size={18} color={colors.primaryForeground} strokeWidth={2.4} />
                 <ThemedText style={{ color: colors.primaryForeground, fontFamily: fonts.sansBold, fontSize: 15 }}>

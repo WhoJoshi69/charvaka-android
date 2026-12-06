@@ -50,7 +50,15 @@ export function useTrailerActions() {
       if (error) throw new Error(error.message);
       return id;
     },
-    onSuccess: (id) => setRows((rows) => rows.filter((r) => r.id !== id)),
+    onMutate: async (id) => {
+      await qc.cancelQueries({ queryKey: ["trailers"] });
+      const prev = qc.getQueryData<TrailerRow[]>(["trailers"]);
+      setRows((rows) => rows.filter((r) => r.id !== id));
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(["trailers"], ctx.prev);
+    },
   });
 
   return { remove };

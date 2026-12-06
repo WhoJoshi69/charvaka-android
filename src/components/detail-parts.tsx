@@ -32,7 +32,6 @@ export function PersonFavoriteButton({
 
   return (
     <Pressable
-      disabled={busy}
       onPress={() => {
         if (favorited) remove.mutate(personId);
         else add.mutate({ actor_id: personId, actor_name: personName, actor_image: profilePath ?? null });

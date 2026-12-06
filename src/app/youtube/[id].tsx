@@ -19,7 +19,7 @@ import {
 } from "@/lib/youtube";
 
 // Keep paging older uploads until at least this many unwatched videos are on screen.
-const MIN_VISIBLE = 6;
+const MIN_VISIBLE = 10;
 
 export default function YoutubeChannelPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -52,21 +52,18 @@ export default function YoutubeChannelPage() {
   }
 
   const subscribed = isSubscribed(channel.id);
-  const busy = subscribe.isPending || unsubscribe.isPending;
+  const busy = false;
   const thumb = live?.thumbnail || row?.thumbnail;
   const subs = formatSubscribers(live?.subscriberCount ?? row?.subscriber_count);
 
-  const toggleSub = async () => {
-    try {
-      if (subscribed) {
-        await unsubscribe.mutateAsync(channel.id);
-        toast.success(`Unsubscribed from ${channel.title}`);
-      } else {
-        await subscribe.mutateAsync({ id: channel.id, title: channel.title, thumbnail: thumb ?? "" });
-        toast.success(`Subscribed to ${channel.title}`);
-      }
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Something went wrong");
+  const toggleSub = () => {
+    const onError = (e: unknown) => toast.error(e instanceof Error ? e.message : "Couldn't save that change");
+    if (subscribed) {
+      unsubscribe.mutate(channel.id, { onError });
+      toast.success(`Unsubscribed from ${channel.title}`);
+    } else {
+      subscribe.mutate({ id: channel.id, title: channel.title, thumbnail: thumb ?? "" }, { onError });
+      toast.success(`Subscribed to ${channel.title}`);
     }
   };
 
@@ -101,7 +98,7 @@ export default function YoutubeChannelPage() {
         header={header}
         showChannel={false}
         countLabel={`${unwatched.length}${hasNextPage ? "+" : ""} unwatched`}
-        emptyText="You've watched everything from this channel."
+        emptyText={hasNextPage ? "Looking further back…" : "You've watched everything from this channel."}
         onEndReached={() => hasNextPage && !isFetchingNextPage && fetchNextPage()}
         loadingMore={isFetchingNextPage}
         onRefresh={() => refetch()}

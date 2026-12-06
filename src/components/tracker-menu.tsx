@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Bookmark, Check, ListPlus, Loader2, Menu as MenuIcon, Plus, Eye, EyeOff, ThumbsDown } from "lucide-react-native";
 
@@ -82,32 +82,39 @@ export function TrackerMenu({
   const [newListOpen, setNewListOpen] = useState(false);
   const [name, setName] = useState("");
   const s = status(tmdbId, mediaType);
-  const busy = add.isPending || remove.isPending;
 
-  const toggle = async (listName: string, active: boolean) => {
+  // The sheet closes and the toast shows on tap. The change itself (an optimistic cache update that
+  // re-renders every card, then the background save) is applied once the slide-out has finished, so
+  // that work can't freeze the sheet half-way. A failed save is rolled back with an error toast.
+  const pending = useRef<(() => void) | null>(null);
+  const runPending = () => {
+    const fn = pending.current;
+    pending.current = null;
+    fn?.();
+  };
+  const toggle = (listName: string, active: boolean) => {
     const hide = listName === HIDDEN;
-    try {
-      if (active) {
-        await remove.mutateAsync({ listName, tmdbId, mediaType });
-        toast.success(hide ? "Unhidden" : `Removed from ${listName}`);
-      } else {
-        await add.mutateAsync(makeRow(listName));
-        haptics.success();
-        toast.success(hide ? "Hidden — it won't show up in your feeds" : `Added to ${listName}`);
-      }
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Something went wrong");
-    }
-    setOpen(false);
+    const onError = (e: unknown) => toast.error(e instanceof Error ? e.message : "Couldn't save that change");
+    const row = active ? null : makeRow(listName);
+    pending.current = () =>
+      row ? add.mutate(row, { onError }) : remove.mutate({ listName, tmdbId, mediaType }, { onError });
+    haptics.success();
+    toast.success(
+      active ? (hide ? "Unhidden" : `Removed from ${listName}`) : hide ? "Hidden — it won't show up in your feeds" : `Added to ${listName}`,
+    );
+    if (open) setOpen(false);
+    // Normally the sheet's onClosed runs it; this is a backstop (runPending only runs once), and the
+    // path for the "New list" dialog, where the sheet is already closed.
+    setTimeout(runPending, open ? 450 : 250);
   };
 
   const submitNewList = async () => {
     const clean = name.trim();
     if (!clean) return;
-    await createList(clean);
     setName("");
     setNewListOpen(false);
-    await toggle(clean, false);
+    toggle(clean, false);
+    await createList(clean);
   };
 
   return (
@@ -123,7 +130,7 @@ export function TrackerMenu({
         </View>
       ) : null}
 
-      <ActionSheet open={open} onOpenChange={setOpen}>
+      <ActionSheet open={open} onOpenChange={setOpen} onClosed={runPending}>
         {title ? (
           <View style={styles.sheetTitle}>
             <ThemedText numberOfLines={1} style={styles.sheetTitleText}>
@@ -179,7 +186,7 @@ export function TrackerMenu({
             setNewListOpen(true);
           }}
         >
-          {busy ? <Loader2 size={18} color={colors.foreground} /> : <Plus size={18} color={colors.foreground} />}
+          <Plus size={18} color={colors.foreground} />
           <ThemedText>New list…</ThemedText>
         </ActionSheetItem>
       </ActionSheet>

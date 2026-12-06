@@ -120,7 +120,7 @@ export function VideoScrollViewer({
   videos: YoutubeVideo[];
   open: boolean;
   onClose: () => void;
-  onMark: (video: YoutubeVideo) => Promise<unknown>;
+  onMark: (video: YoutubeVideo) => void;
 }) {
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
@@ -140,18 +140,12 @@ export function VideoScrollViewer({
     setIndex(0);
   };
 
-  const mark = async (video: YoutubeVideo, at: number) => {
-    setBusyId(video.id);
-    try {
-      await onMark(video);
-      setWatched((prev) => new Set(prev).add(video.id));
-      if (at >= snapshot.length - 1) onClose();
-      else listRef.current?.scrollToIndex({ index: at + 1, animated: true });
-    } catch {
-      // the caller shows the error toast
-    } finally {
-      setBusyId(null);
-    }
+  // The save runs in the background (the caller rolls back and toasts on failure), so move on at once.
+  const mark = (video: YoutubeVideo, at: number) => {
+    onMark(video);
+    setWatched((prev) => new Set(prev).add(video.id));
+    if (at >= snapshot.length - 1) onClose();
+    else listRef.current?.scrollToIndex({ index: at + 1, animated: true });
   };
 
   return (

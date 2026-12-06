@@ -250,7 +250,7 @@ export default function PersonPage() {
         )}
         <ThemedText style={styles.name}>{person.name}</ThemedText>
         <View style={styles.heroActions}>
-          <Button variant={favorited ? "default" : "secondary"} rounded size="sm" disabled={busy} onPress={toggleFavorite}>
+          <Button variant={favorited ? "default" : "secondary"} rounded size="sm" onPress={toggleFavorite}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
               <Heart
                 size={14}

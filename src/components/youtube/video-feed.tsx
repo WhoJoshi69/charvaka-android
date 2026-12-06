@@ -72,16 +72,14 @@ export function VideoFeed({
       return next;
     });
 
-  const mark = async (list: YoutubeVideo[]) => {
-    try {
-      const pending = markWatched.mutateAsync(list);
-      haptics.success();
-      await pending;
-      toast.success(list.length === 1 ? "Marked as watched" : `Marked ${list.length} videos as watched`);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Couldn't mark as watched");
-      throw e;
-    }
+  // Optimistic: videos leave the feed at once; the save runs in the background and they come back
+  // with an error toast if it fails.
+  const mark = (list: YoutubeVideo[]) => {
+    markWatched.mutate(list, {
+      onError: (e) => toast.error(e instanceof Error ? e.message : "Couldn't mark as watched"),
+    });
+    haptics.success();
+    toast.success(list.length === 1 ? "Marked as watched" : `Marked ${list.length} videos as watched`);
   };
 
   const toolbar = (
@@ -126,7 +124,7 @@ export function VideoFeed({
         }
         ItemSeparatorComponent={() => <View style={{ height: spacing[5] }} />}
         contentContainerStyle={{ paddingBottom: bottomInset + (selecting ? 80 : 0) }}
-        onEndReachedThreshold={0.8}
+        onEndReachedThreshold={2}
         onEndReached={onEndReached}
         refreshControl={
           onRefresh ? (
@@ -144,7 +142,7 @@ export function VideoFeed({
               setSelecting(true);
               toggle(item.id);
             }}
-            onMarkWatched={() => mark([item]).catch(() => {})}
+            onMarkWatched={() => mark([item])}
           />
         )}
         ListEmptyComponent={
@@ -179,9 +177,11 @@ export function VideoFeed({
           </Pressable>
           <Button
             rounded
-            disabled={!selectedVideos.length || markWatched.isPending}
-            loading={markWatched.isPending}
-            onPress={() => mark(selectedVideos).then(exitSelect, () => {})}
+            disabled={!selectedVideos.length}
+            onPress={() => {
+              mark(selectedVideos);
+              exitSelect();
+            }}
           >
             {selectedVideos.length ? `Mark ${selectedVideos.length} as watched` : "Mark as watched"}
           </Button>

@@ -154,38 +154,51 @@ export async function getChannelVideos(
   return { videos: (json.items ?? []).map((i) => toVideo(i, channel)), nextPageToken: json.nextPageToken ?? null };
 }
 
-async function getRecentChannelVideos(channel: { id: string; title: string }, sinceMs: number): Promise<YoutubeVideo[]> {
-  const playlistId = await getUploadsPlaylistId(channel.id);
-  if (!playlistId) return [];
-  const out: YoutubeVideo[] = [];
-  let pageToken: string | undefined;
-  for (let page = 0; page < 10; page++) {
+/** Where each channel's uploads listing got to, so older feed windows continue instead of restarting. */
+type ChannelCursor = { token: string | null; done: boolean; carry: YoutubeVideo[] };
+export type FeedPageParam = { endMs: number; cursors: Record<string, ChannelCursor> };
+export type FeedPage = { videos: YoutubeVideo[]; startMs: number; endMs: number; next: FeedPageParam | null };
+
+/** Collects one channel's uploads newer than startMs, keeping anything older for the next window. */
+async function channelWindow(
+  channel: { id: string; title: string },
+  startMs: number,
+  cursor: ChannelCursor | undefined,
+): Promise<{ videos: YoutubeVideo[]; cursor: ChannelCursor }> {
+  let { token, done, carry } = cursor ?? { token: null, done: false, carry: [] };
+  const inWindow: YoutubeVideo[] = [];
+  const older: YoutubeVideo[] = [];
+  for (const v of carry) (new Date(v.publishedAt).getTime() >= startMs ? inWindow : older).push(v);
+  const playlistId = done || older.length ? null : await getUploadsPlaylistId(channel.id).catch(() => null);
+  if (!playlistId && !older.length) done = true;
+  // Keep paging this channel while its newest unseen upload is still inside the window.
+  for (let page = 0; playlistId && !done && !older.length && page < 10; page++) {
     let json: PlaylistJson;
     try {
-      json = await yt<PlaylistJson>("playlistItems", { part: "snippet", maxResults: "50", playlistId, pageToken });
+      json = await yt<PlaylistJson>("playlistItems", { part: "snippet", maxResults: "50", playlistId, pageToken: token ?? undefined });
     } catch {
       break;
     }
-    const items = json.items ?? [];
-    if (!items.length) break;
-    let hitCutoff = false;
-    for (const item of items) {
-      if (new Date(item.snippet.publishedAt).getTime() < sinceMs) {
-        hitCutoff = true;
-        break;
-      }
-      out.push(toVideo(item, channel));
-    }
-    pageToken = json.nextPageToken ?? undefined;
-    if (hitCutoff || !pageToken) break;
+    const items = (json.items ?? []).map((i) => toVideo(i, channel));
+    for (const v of items) (new Date(v.publishedAt).getTime() >= startMs ? inWindow : older).push(v);
+    token = json.nextPageToken ?? null;
+    if (!token || !items.length) done = true;
   }
-  return out;
+  return { videos: inWindow, cursor: { token, done, carry: older } };
 }
 
-async function getSubscriptionFeed(channels: { id: string; title: string }[]): Promise<YoutubeVideo[]> {
-  const sinceMs = Date.now() - SUBSCRIPTION_FEED_WINDOW_DAYS * 864e5;
-  const perChannel = await Promise.all(channels.map((c) => getRecentChannelVideos(c, sinceMs).catch(() => [])));
-  return perChannel.flat().sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+/** One SUBSCRIPTION_FEED_WINDOW_DAYS-long slice of uploads across every channel, newest first. */
+async function getSubscriptionFeedPage(channels: { id: string; title: string }[], param: FeedPageParam): Promise<FeedPage> {
+  const startMs = param.endMs - SUBSCRIPTION_FEED_WINDOW_DAYS * 864e5;
+  const results = await Promise.all(channels.map((c) => channelWindow(c, startMs, param.cursors[c.id])));
+  const cursors: Record<string, ChannelCursor> = {};
+  channels.forEach((c, i) => (cursors[c.id] = results[i].cursor));
+  const videos = results
+    .flatMap((r) => r.videos)
+    .filter((v) => new Date(v.publishedAt).getTime() < param.endMs)
+    .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+  const exhausted = Object.values(cursors).every((c) => c.done && !c.carry.length);
+  return { videos, startMs, endMs: param.endMs, next: exhausted ? null : { endMs: startMs, cursors } };
 }
 
 // ---------- hooks: YouTube API ----------
@@ -223,12 +236,25 @@ export function useChannelVideos(channel: { id: string; title: string } | null) 
 
 export function useSubscriptionFeed(channels: { id: string; title: string }[]) {
   const key = [...channels.map((c) => c.id)].sort().join(",");
-  return useQuery({
-    queryKey: ["youtube-subscription-feed", key],
-    queryFn: () => getSubscriptionFeed(channels),
+  const query = useInfiniteQuery({
+    // v2: pages of 20-day windows (the old key held one flat array).
+    queryKey: ["youtube-subscription-feed-v2", key],
+    queryFn: ({ pageParam }) => getSubscriptionFeedPage(channels, pageParam),
+    initialPageParam: { endMs: Date.now() + 60_000, cursors: {} } as FeedPageParam,
+    getNextPageParam: (last) => last.next ?? undefined,
     enabled: channels.length > 0,
     staleTime: 5 * 60_000,
+    maxPages: 12,
   });
+  const videos = useMemo(() => {
+    const seen = new Set<string>();
+    return (query.data?.pages ?? [])
+      .flatMap((p) => p.videos)
+      .filter((v) => (seen.has(v.id) ? false : (seen.add(v.id), true)));
+  }, [query.data]);
+  const pages = query.data?.pages ?? [];
+  const days = pages.length ? Math.round((pages[0].endMs - pages[pages.length - 1].startMs) / 864e5) : SUBSCRIPTION_FEED_WINDOW_DAYS;
+  return { ...query, videos, days };
 }
 
 // ---------- hooks: Supabase ----------
@@ -337,7 +363,19 @@ export function useSubscriptionActions() {
       if (error) throw new Error(error.message);
       return data as SubscriptionRow;
     },
+    // Optimistic: the channel counts as subscribed straight away; the saved row (with subscriber
+    // count) replaces the placeholder when the insert finishes.
+    onMutate: async (channel) => {
+      await qc.cancelQueries({ queryKey: SUBS_KEY });
+      const prev = qc.getQueryData<SubscriptionRow[]>(SUBS_KEY);
+      const temp: SubscriptionRow = { ...channel, subscriber_count: null, created_at: new Date().toISOString() };
+      setRows((rows) => [temp, ...rows.filter((r) => r.id !== channel.id)]);
+      return { prev };
+    },
     onSuccess: (row) => setRows((rows) => [row, ...rows.filter((r) => r.id !== row.id)]),
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(SUBS_KEY, ctx.prev);
+    },
   });
 
   const unsubscribe = useMutation({
@@ -346,7 +384,15 @@ export function useSubscriptionActions() {
       if (error) throw new Error(error.message);
       return channelId;
     },
-    onSuccess: (channelId) => setRows((rows) => rows.filter((r) => r.id !== channelId)),
+    onMutate: async (channelId) => {
+      await qc.cancelQueries({ queryKey: SUBS_KEY });
+      const prev = qc.getQueryData<SubscriptionRow[]>(SUBS_KEY);
+      setRows((rows) => rows.filter((r) => r.id !== channelId));
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(SUBS_KEY, ctx.prev);
+    },
   });
 
   return { subscribe, unsubscribe };

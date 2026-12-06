@@ -45,20 +45,37 @@ function FeedSection({ header }: { header: React.ReactElement }) {
   const { isWatched, isLoading: watchedLoading } = useWatchedVideos();
   const channels = useMemo(() => rows.map((r) => ({ id: r.id, title: r.title })), [rows]);
   const feed = useSubscriptionFeed(channels);
-  const unwatched = useMemo(() => (feed.data ?? []).filter((v) => !isWatched(v.id)), [feed.data, isWatched]);
+  const unwatched = useMemo(() => feed.videos.filter((v) => !isWatched(v.id)), [feed.videos, isWatched]);
   const loading = subsLoading || watchedLoading || (channels.length > 0 && feed.isLoading);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = feed;
+  const loadMore = () => {
+    if (hasNextPage && !isFetchingNextPage) fetchNextPage();
+  };
+  // If a window holds only a few unwatched videos the list can't scroll, so keep filling the screen
+  // (up to a few windows back) without waiting for a scroll.
+  const pageCount = feed.data?.pages.length ?? 0;
+  useEffect(() => {
+    if (!loading && unwatched.length < 8 && pageCount < 4) loadMore();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, unwatched.length, pageCount, hasNextPage, isFetchingNextPage]);
 
   return (
     <VideoFeed
       videos={unwatched}
       isLoading={loading}
       header={header}
-      countLabel={loading ? "Loading your feed…" : `${unwatched.length} new · last 20 days`}
+      countLabel={loading ? "Loading your feed…" : `${unwatched.length} new · last ${feed.days} days`}
       emptyText={
-        channels.length ? "You're all caught up. No unwatched uploads in the last 20 days." : "Subscribe to channels to build your feed."
+        !channels.length
+          ? "Subscribe to channels to build your feed."
+          : hasNextPage
+            ? "Looking further back…"
+            : "You're all caught up. No unwatched uploads."
       }
+      onEndReached={loadMore}
+      loadingMore={isFetchingNextPage}
       onRefresh={() => feed.refetch()}
-      refreshing={feed.isRefetching}
+      refreshing={feed.isRefetching && !isFetchingNextPage}
     />
   );
 }
@@ -68,19 +85,16 @@ function SearchResult({ channel }: { channel: YoutubeChannelSuggestion }) {
   const { isSubscribed } = useSubscriptions();
   const { subscribe, unsubscribe } = useSubscriptionActions();
   const subscribed = isSubscribed(channel.id);
-  const busy = subscribe.isPending || unsubscribe.isPending;
+  const busy = false;
 
-  const toggle = async () => {
-    try {
-      if (subscribed) {
-        await unsubscribe.mutateAsync(channel.id);
-        toast.success(`Unsubscribed from ${channel.title}`);
-      } else {
-        await subscribe.mutateAsync({ id: channel.id, title: channel.title, thumbnail: channel.thumbnail });
-        toast.success(`Subscribed to ${channel.title}`);
-      }
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Something went wrong");
+  const toggle = () => {
+    const onError = (e: unknown) => toast.error(e instanceof Error ? e.message : "Couldn't save that change");
+    if (subscribed) {
+      unsubscribe.mutate(channel.id, { onError });
+      toast.success(`Unsubscribed from ${channel.title}`);
+    } else {
+      subscribe.mutate({ id: channel.id, title: channel.title, thumbnail: channel.thumbnail }, { onError });
+      toast.success(`Subscribed to ${channel.title}`);
     }
   };
 

@@ -66,27 +66,90 @@ function useDraftListsActions() {
   return { read, write };
 }
 
+const PAGE_SIZE = 1000;
+const MAX_PAGES = 30;
+
+async function fetchPage(page: number): Promise<TrackerRow[]> {
+  const { data, error } = await db
+    .from(TABLE)
+    .select("*")
+    .order("addedAt", { ascending: false, nullsFirst: false })
+    // Tie-break on the full primary key so parallel pages never overlap or skip rows.
+    .order("listName", { ascending: true })
+    .order("tmdbId", { ascending: true })
+    .order("mediaType", { ascending: true })
+    .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as TrackerRow[];
+}
+
+/** All rows: count first, then the 1000-row pages in parallel (sequential paging took ~20s for 13k rows). */
 async function fetchAllRows(): Promise<TrackerRow[]> {
-  const size = 1000;
-  const out: TrackerRow[] = [];
-  for (let page = 0; page < 30; page++) {
-    const { data, error } = await db
-      .from(TABLE)
-      .select("*")
-      .order("addedAt", { ascending: false, nullsFirst: false })
-      .range(page * size, page * size + size - 1);
-    if (error) throw new Error(error.message);
-    const rows = (data ?? []) as TrackerRow[];
-    out.push(...rows);
-    if (rows.length < size) break;
+  const { count, error } = await db.from(TABLE).select("*", { count: "exact", head: true });
+  if (error) throw new Error(error.message);
+  const pages = Math.min(MAX_PAGES, Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE)));
+  const out: TrackerRow[][] = new Array(pages);
+  let next = 0;
+  const worker = async () => {
+    while (next < pages) {
+      const i = next++;
+      out[i] = await fetchPage(i);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(5, pages) }, worker));
+  // Rows added between the count and the last page can shift a row across a page edge; drop repeats.
+  const seen = new Set<string>();
+  return out.flat().filter((r) => {
+    const k = `${r.listName}|${r.tmdbId}|${r.mediaType}`;
+    return seen.has(k) ? false : (seen.add(k), true);
+  });
+}
+
+// ---- Local writes that a refetch must not wipe out ----
+// A full refetch is ~14 sequential pages and takes seconds. If one is running while the user adds or
+// removes a title, it would land with the old rows and erase the optimistic change (the badge flashes
+// on, then disappears). So recent writes are kept here and re-applied on top of every fetch until a
+// fetch that started after the write was saved has come back.
+type LocalWrite =
+  | { kind: "add"; row: TrackerRow; savedAt?: number }
+  | { kind: "remove"; listName: string; tmdbId: number; mediaType?: DbMediaType; savedAt?: number };
+const localWrites = new Map<string, LocalWrite>();
+const writeKey = (listName: string, tmdbId: number, mediaType?: DbMediaType | null) =>
+  `${listName}|${tmdbId}|${mediaType ?? ""}`;
+
+function applyLocalWrites(rows: TrackerRow[]): TrackerRow[] {
+  if (!localWrites.size) return rows;
+  let out = rows;
+  for (const w of localWrites.values()) {
+    if (w.kind === "add") {
+      const r = w.row;
+      out = [r, ...out.filter((x) => !(x.listName === r.listName && x.tmdbId === r.tmdbId && x.mediaType === r.mediaType))];
+    } else {
+      out = out.filter(
+        (x) => !(x.listName === w.listName && x.tmdbId === w.tmdbId && (!w.mediaType || x.mediaType === w.mediaType)),
+      );
+    }
   }
   return out;
+}
+
+function markSaved(key: string) {
+  const w = localWrites.get(key);
+  if (w) w.savedAt = Date.now();
+}
+
+async function fetchRowsWithLocalWrites(): Promise<TrackerRow[]> {
+  const startedAt = Date.now();
+  const rows = applyLocalWrites(await fetchAllRows());
+  // This fetch already contains every write that was saved before it began; stop re-applying those.
+  for (const [k, w] of localWrites) if (w.savedAt && w.savedAt < startedAt) localWrites.delete(k);
+  return rows;
 }
 
 export function useTrackerRows() {
   return useQuery({
     queryKey: ["tracker"],
-    queryFn: fetchAllRows,
+    queryFn: fetchRowsWithLocalWrites,
     staleTime: 5 * 60_000,
     refetchInterval: 5 * 60_000,
   });
@@ -112,47 +175,59 @@ function statusKey(tmdbId: number, mediaType: DbMediaType | null) {
   return `${mediaType ?? ""}:${tmdbId}`;
 }
 
+type BuiltIndex = Omit<TrackerIndex, never>;
+
+// Every card calls useTracker(), so the index is built once per rows/drafts version and shared,
+// instead of each card re-walking all ~13k rows on every change (that froze the UI on each add).
+let cached: { rows: TrackerRow[] | undefined; drafts: string[] | undefined; index: BuiltIndex } | null = null;
+
+function buildIndex(data: TrackerRow[] | undefined, drafts: string[] | undefined): BuiltIndex {
+  if (cached && cached.rows === data && cached.drafts === drafts) return cached.index;
+  const rows = data ?? [];
+  const byId = new Map<string, ItemStatus>();
+  const listMap = new Map<string, { movies: number; shows: number; total: number }>();
+
+  for (const row of rows) {
+    const key = statusKey(row.tmdbId, row.mediaType);
+    let entry = byId.get(key);
+    if (!entry) {
+      entry = { watched: false, watchlist: false, dislikedTrailer: false, hidden: false, lists: [] };
+      byId.set(key, entry);
+    }
+    if (row.listName === WATCHED) entry.watched = true;
+    else if (row.listName === WATCHLIST) entry.watchlist = true;
+    else if (row.listName === DISLIKED_TRAILER) entry.dislikedTrailer = true;
+    else if (row.listName === HIDDEN) entry.hidden = true;
+    else entry.lists.push(row.listName);
+
+    if (isCustomList(row.listName)) {
+      const l = listMap.get(row.listName) ?? { movies: 0, shows: 0, total: 0 };
+      if (row.mediaType === "movie") l.movies++;
+      else l.shows++;
+      l.total++;
+      listMap.set(row.listName, l);
+    }
+  }
+
+  for (const name of drafts ?? []) {
+    if (!listMap.has(name)) listMap.set(name, { movies: 0, shows: 0, total: 0 });
+  }
+
+  const index: BuiltIndex = {
+    rows,
+    status: (tmdbId: number, mediaType?: DbMediaType) => byId.get(statusKey(tmdbId, mediaType ?? null)) ?? EMPTY,
+    lists: [...listMap.entries()]
+      .map(([name, v]) => ({ name, ...v }))
+      .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name)),
+  };
+  cached = { rows: data, drafts, index };
+  return index;
+}
+
 export function useTracker(): TrackerIndex & { isLoading: boolean } {
   const { data, isLoading } = useTrackerRows();
   const { data: drafts } = useDraftLists();
-
-  return useMemo(() => {
-    const rows = data ?? [];
-    const byId = new Map<string, ItemStatus>();
-    const listMap = new Map<string, { movies: number; shows: number; total: number }>();
-
-    for (const row of rows) {
-      const key = statusKey(row.tmdbId, row.mediaType);
-      const entry = byId.get(key) ?? { watched: false, watchlist: false, dislikedTrailer: false, hidden: false, lists: [] };
-      if (row.listName === WATCHED) entry.watched = true;
-      else if (row.listName === WATCHLIST) entry.watchlist = true;
-      else if (row.listName === DISLIKED_TRAILER) entry.dislikedTrailer = true;
-      else if (row.listName === HIDDEN) entry.hidden = true;
-      else entry.lists.push(row.listName);
-      byId.set(key, entry);
-
-      if (isCustomList(row.listName)) {
-        const l = listMap.get(row.listName) ?? { movies: 0, shows: 0, total: 0 };
-        if (row.mediaType === "movie") l.movies++;
-        else l.shows++;
-        l.total++;
-        listMap.set(row.listName, l);
-      }
-    }
-
-    for (const name of drafts ?? []) {
-      if (!listMap.has(name)) listMap.set(name, { movies: 0, shows: 0, total: 0 });
-    }
-
-    return {
-      rows,
-      isLoading,
-      status: (tmdbId: number, mediaType?: DbMediaType) => byId.get(statusKey(tmdbId, mediaType ?? null)) ?? EMPTY,
-      lists: [...listMap.entries()]
-        .map(([name, v]) => ({ name, ...v }))
-        .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name)),
-    };
-  }, [data, isLoading, drafts]);
+  return useMemo(() => ({ ...buildIndex(data, drafts), isLoading }), [data, drafts, isLoading]);
 }
 
 /** Drops titles the user hid ("not interested") from a discovery feed. */
@@ -218,10 +293,9 @@ export function useTrackerActions() {
     qc.setQueryData<TrackerRow[]>(["tracker"], (prev) => updater(prev ?? []));
 
   // Optimistic: apply to the cache immediately so badges/buttons flip on tap, roll back on failure.
-  const snapshot = async () => {
-    await qc.cancelQueries({ queryKey: ["tracker"] });
-    return qc.getQueryData<TrackerRow[]>(["tracker"]);
-  };
+  // In-flight refetches are deliberately not cancelled: cancelling the first load (no data yet) left
+  // the app with no rows at all. localWrites re-applies this change on top of whatever they return.
+  const snapshot = async () => qc.getQueryData<TrackerRow[]>(["tracker"]);
   const rollback = (_e: unknown, _v: unknown, ctx?: { prev?: TrackerRow[] }) => {
     if (ctx?.prev) qc.setQueryData(["tracker"], ctx.prev);
   };
@@ -233,6 +307,7 @@ export function useTrackerActions() {
       return row;
     },
     onMutate: async (row) => {
+      localWrites.set(writeKey(row.listName, row.tmdbId, row.mediaType), { kind: "add", row });
       const prev = await snapshot();
       setRows((rows) => [
         row,
@@ -242,7 +317,11 @@ export function useTrackerActions() {
       ]);
       return { prev };
     },
-    onError: rollback,
+    onSuccess: (row) => markSaved(writeKey(row.listName, row.tmdbId, row.mediaType)),
+    onError: (e, row, ctx) => {
+      localWrites.delete(writeKey(row.listName, row.tmdbId, row.mediaType));
+      rollback(e, row, ctx);
+    },
   });
 
   const remove = useMutation({
@@ -262,6 +341,7 @@ export function useTrackerActions() {
       return { listName, tmdbId, mediaType };
     },
     onMutate: async ({ listName, tmdbId, mediaType }) => {
+      localWrites.set(writeKey(listName, tmdbId, mediaType), { kind: "remove", listName, tmdbId, mediaType });
       const prev = await snapshot();
       setRows((rows) =>
         rows.filter(
@@ -271,7 +351,11 @@ export function useTrackerActions() {
       );
       return { prev };
     },
-    onError: rollback,
+    onSuccess: (v) => markSaved(writeKey(v.listName, v.tmdbId, v.mediaType)),
+    onError: (e, v, ctx) => {
+      localWrites.delete(writeKey(v.listName, v.tmdbId, v.mediaType));
+      rollback(e, v, ctx);
+    },
   });
 
   const deleteList = useMutation({
@@ -281,7 +365,12 @@ export function useTrackerActions() {
       await draftsActions.write(draftsActions.read().filter((n) => n !== listName));
       return listName;
     },
-    onSuccess: (listName) => setRows((rows) => rows.filter((r) => r.listName !== listName)),
+    onMutate: async (listName) => {
+      const prev = await snapshot();
+      setRows((rows) => rows.filter((r) => r.listName !== listName));
+      return { prev };
+    },
+    onError: rollback,
   });
 
   const renameList = useMutation({
@@ -298,8 +387,20 @@ export function useTrackerActions() {
       await draftsActions.write([...draftsActions.read().filter((n) => n !== from), to]);
       return { from, to, rows };
     },
-    onSuccess: ({ from, to, rows }) =>
-      setRows((prev) => [...rows, ...prev.filter((r) => r.listName !== from && r.listName !== to)]),
+    onMutate: async ({ from, to }) => {
+      const prev = await snapshot();
+      setRows((rows) => {
+        const moved = rows.filter((r) => r.listName === from).map((r) => ({ ...r, listName: to }));
+        const key = (r: TrackerRow) => `${r.tmdbId}|${r.mediaType}`;
+        const movedKeys = new Set(moved.map(key));
+        return [
+          ...moved,
+          ...rows.filter((r) => r.listName !== from && !(r.listName === to && movedKeys.has(key(r)))),
+        ];
+      });
+      return { prev };
+    },
+    onError: rollback,
   });
 
   const createList = async (name: string) => {

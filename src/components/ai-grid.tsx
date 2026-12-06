@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { ActivityIndicator, FlatList, StyleSheet, useWindowDimensions, View } from "react-native";
-import { Sparkles } from "lucide-react-native";
 
+import { CharvakaMark } from "@/components/charvaka-mark";
 import { MediaCard, MediaCardSkeleton } from "@/components/media-card";
 import { ThemedText } from "@/components/ui/themed-text";
 import { colors, fonts, spacing } from "@/constants/theme";
@@ -58,7 +58,7 @@ export function AiGrid({ mode, slug, title }: { mode: "tag" | "similar"; slug: s
       ListHeaderComponent={
         <View style={styles.header}>
           <View style={styles.eyebrowRow}>
-            <Sparkles size={14} color={colors.primary} />
+            <CharvakaMark size={16} />
             <ThemedText variant="eyebrow" style={{ color: colors.primary }}>
               {mode === "tag" ? "AI theme" : "AI picks"}
             </ThemedText>

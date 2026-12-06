@@ -5,8 +5,9 @@ import { ActivityIndicator, FlatList, StyleSheet, useWindowDimensions, View, typ
 
 type TextInputRef = React.ComponentRef<typeof TextInput>;
 import { SafeAreaView } from "react-native-safe-area-context";
-import { CalendarDays, ListVideo, ChevronRight, Clapperboard, Building2, SearchX, Search as SearchIcon, Sparkles } from "lucide-react-native";
+import { CalendarDays, ListVideo, ChevronRight, Clapperboard, Building2, SearchX, Search as SearchIcon } from "lucide-react-native";
 
+import { CharvakaMark } from "@/components/charvaka-mark";
 import { MediaCard, MediaCardSkeleton, PersonCard } from "@/components/media-card";
 import { Input } from "@/components/ui/input";
 import { PressableScale } from "@/components/ui/pressable-scale";
@@ -168,7 +169,7 @@ function DiscoverLinks() {
     <View style={{ paddingHorizontal: spacing[4], gap: spacing[3] }}>
       <PressableScale scaleTo={0.98} onPress={() => router.push("/ai")} style={styles.aiCard}>
         <View style={styles.aiIcon}>
-          <Sparkles size={22} color={colors.primary} />
+          <CharvakaMark size={28} />
         </View>
         <View style={{ flex: 1 }}>
           <ThemedText style={{ fontSize: 17, fontFamily: fonts.sansBold }}>Charvaka AI</ThemedText>

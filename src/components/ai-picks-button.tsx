@@ -2,8 +2,8 @@ import { useState } from "react";
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ActivityIndicator, StyleSheet } from "react-native";
-import { Sparkles } from "lucide-react-native";
 
+import { CharvakaMark } from "@/components/charvaka-mark";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import { ThemedText } from "@/components/ui/themed-text";
 import { colors, fonts, radius, spacing } from "@/constants/theme";
@@ -38,7 +38,7 @@ export function AiPicksButton({ item, kind }: { item: TmdbItem; kind: MediaKind 
 
   return (
     <PressableScale scaleTo={0.95} onPress={go} style={styles.pill} accessibilityLabel="AI picks like this">
-      {busy ? <ActivityIndicator size="small" color={colors.primary} /> : <Sparkles size={14} color={colors.primary} />}
+      {busy ? <ActivityIndicator size="small" color={colors.primary} /> : <CharvakaMark size={16} />}
       <ThemedText style={styles.text}>AI picks</ThemedText>
     </PressableScale>
   );

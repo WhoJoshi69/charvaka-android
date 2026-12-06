@@ -188,7 +188,7 @@ export default function TvPage() {
         </View>
       </View>
 
-      <CastRow cast={cast} />
+      <CastRow cast={cast} onSeeAll={() => router.push(`/credits/tv/${show.id}`)} />
 
       {show.recommendations?.results?.length ? (
         <View style={{ paddingTop: spacing[6] }}>

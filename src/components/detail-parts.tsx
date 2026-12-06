@@ -292,15 +292,18 @@ export function StatusPills({ items }: { items: { icon?: React.ReactNode; label:
 
 export function CastRow({
   cast,
+  onSeeAll,
 }: {
   cast: { id: number; name: string; character?: string; profile_path: string | null }[];
+  /** Opens the full cast & crew page; shown as a chevron next to the heading. */
+  onSeeAll?: () => void;
 }) {
   const router = useRouter();
   if (!cast.length) return null;
 
   return (
     <View style={styles.section}>
-      <SectionHeader title="Cast" size="md" />
+      <SectionHeader title="Cast" size="md" onPress={onSeeAll} />
       <FlatList
         horizontal
         showsHorizontalScrollIndicator={false}

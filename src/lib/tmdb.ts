@@ -91,7 +91,7 @@ export type MovieDetails = TmdbItem & {
   belongs_to_collection?: CollectionSummary | null;
   credits?: {
     cast: { id: number; name: string; character: string; profile_path: string | null }[];
-    crew: { id: number; name: string; job: string }[];
+    crew: { id: number; name: string; job: string; department?: string; profile_path?: string | null }[];
   };
   videos?: { results: { id: string; key: string; site: string; type: string; name: string }[] };
   recommendations?: Paged<TmdbItem>;
@@ -108,7 +108,7 @@ export type TvDetails = MovieDetails & {
   number_of_seasons?: number;
   number_of_episodes?: number;
   episode_run_time?: number[];
-  created_by?: { id: number; name: string }[];
+  created_by?: { id: number; name: string; profile_path?: string | null }[];
   seasons?: {
     id: number;
     season_number: number;
@@ -120,7 +120,20 @@ export type TvDetails = MovieDetails & {
     vote_average?: number;
   }[];
   aggregate_credits?: {
-    cast: { id: number; name: string; profile_path: string | null; roles?: { character: string }[] }[];
+    cast: {
+      id: number;
+      name: string;
+      profile_path: string | null;
+      roles?: { character: string; episode_count?: number }[];
+      total_episode_count?: number;
+    }[];
+    crew?: {
+      id: number;
+      name: string;
+      profile_path: string | null;
+      department?: string;
+      jobs?: { job: string; episode_count?: number }[];
+    }[];
   };
 };
 

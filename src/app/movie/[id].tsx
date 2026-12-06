@@ -162,7 +162,7 @@ export default function MoviePage() {
         </Pressable>
       ) : null}
 
-      <CastRow cast={movie.credits?.cast ?? []} />
+      <CastRow cast={movie.credits?.cast ?? []} onSeeAll={() => router.push(`/credits/movie/${movie.id}`)} />
 
       {movie.recommendations?.results?.length ? (
         <View style={{ paddingTop: spacing[6] }}>

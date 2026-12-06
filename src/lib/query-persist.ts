@@ -28,6 +28,7 @@ const PERSISTED_ROOTS = new Set([
   "youtube-watched-videos-all",
   "youtube-subscription-feed",
   "youtube-channel-details",
+  "studios-featured-logos",
 ]);
 
 // Heavy parts of a title's detail payload. Library cards only need poster/title/rating/dates,

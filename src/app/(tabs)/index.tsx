@@ -8,6 +8,7 @@ import { CalendarDays, UserRound } from "lucide-react-native";
 import { BackdropRow } from "@/components/backdrop-card";
 import { MediaRow } from "@/components/media-row";
 import { TrackerCard } from "@/components/tracker-grid";
+import { FeaturedStudiosRow } from "@/components/studio-logo";
 import { CircleButton } from "@/components/ui/circle-button";
 import { SectionHeader } from "@/components/ui/section-header";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
@@ -48,6 +49,7 @@ function WatchlistRow({ mode }: { mode: "movies" | "tv" }) {
 }
 
 function MoviesHome() {
+  const router = useRouter();
   const trending = useQuery({ queryKey: ["feed", "trending"], queryFn: feeds.trending, staleTime: 6e5 });
   const popular = useQuery({ queryKey: ["feed", "popularMovies"], queryFn: feeds.popularMovies, staleTime: 6e5 });
   const theatres = useQuery({ queryKey: ["feed", "inTheatres"], queryFn: feeds.inTheatres, staleTime: 6e5 });
@@ -68,11 +70,13 @@ function MoviesHome() {
       <MediaRow title="In theatres" kind="movie" items={theatres.data?.results} isLoading={theatres.isLoading} />
       <MediaRow title="Popular movies" kind="movie" items={popular.data?.results} isLoading={popular.isLoading} />
       <MediaRow title="Top rated" kind="movie" items={topRated.data?.results} isLoading={topRated.isLoading} />
+      <FeaturedStudiosRow kind="company" onSeeAll={() => router.push("/studios")} />
     </>
   );
 }
 
 function TvHome() {
+  const router = useRouter();
   const popular = useQuery({ queryKey: ["feed", "popularTv"], queryFn: feeds.popularTv, staleTime: 6e5 });
   const onAir = useQuery({ queryKey: ["feed", "onTheAir"], queryFn: feeds.onTheAir, staleTime: 6e5 });
   const today = useQuery({ queryKey: ["feed", "airingToday"], queryFn: feeds.airingToday, staleTime: 6e5 });
@@ -92,6 +96,7 @@ function TvHome() {
       <MediaRow title="Popular" kind="tv" items={popular.data?.results} isLoading={popular.isLoading} />
       <MediaRow title="On the air" kind="tv" items={onAir.data?.results} isLoading={onAir.isLoading} />
       <MediaRow title="Top rated" kind="tv" items={top.data?.results} isLoading={top.isLoading} />
+      <FeaturedStudiosRow kind="network" onSeeAll={() => router.push("/studios")} />
     </>
   );
 }

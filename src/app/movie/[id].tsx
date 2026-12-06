@@ -8,6 +8,7 @@ import { Calendar, CheckCheck, ExternalLink, List as ListIcon, ThumbsDown } from
 import { useRouter } from "expo-router";
 
 import { MediaCard } from "@/components/media-card";
+import { ProductionRow } from "@/components/studio-logo";
 import { CastRow, DetailActionBar, DetailHero, FactPanel, StatusPills } from "@/components/detail-parts";
 import { TrackerMenu } from "@/components/tracker-menu";
 import { SectionHeader } from "@/components/ui/section-header";
@@ -163,6 +164,7 @@ export default function MoviePage() {
       ) : null}
 
       <CastRow cast={movie.credits?.cast ?? []} onSeeAll={() => router.push(`/credits/movie/${movie.id}`)} />
+      <ProductionRow companies={movie.production_companies} />
 
       {movie.recommendations?.results?.length ? (
         <View style={{ paddingTop: spacing[6] }}>

@@ -303,6 +303,7 @@ export type TvDetails = MovieDetails & {
   number_of_episodes?: number;
   episode_run_time?: number[];
   created_by?: { id: number; name: string; profile_path?: string | null }[];
+  networks?: { id: number; name: string; logo_path: string | null }[];
   seasons?: {
     id: number;
     season_number: number;
@@ -375,6 +376,60 @@ export type CollectionDetails = CollectionSummary & {
   overview?: string;
   parts: TmdbItem[];
 };
+
+export type CompanySummary = { id: number; name: string; logo_path: string | null };
+
+export const getCompany = (id: number) => tmdb<CompanySummary>(`/company/${id}`);
+export const getNetwork = (id: number) => tmdb<CompanySummary>(`/network/${id}`);
+
+export const discoverByCompany = (id: number, page = 1) =>
+  tmdb<Paged<TmdbItem>>("/discover/movie", {
+    with_companies: id,
+    sort_by: "popularity.desc",
+    page,
+  });
+
+export const discoverTvByCompany = (id: number, page = 1) =>
+  tmdb<Paged<TmdbItem>>("/discover/tv", {
+    with_companies: id,
+    sort_by: "popularity.desc",
+    page,
+  });
+
+export const discoverByNetwork = (id: number, page = 1) =>
+  tmdb<Paged<TmdbItem>>("/discover/tv", {
+    with_networks: id,
+    sort_by: "popularity.desc",
+    page,
+  });
+
+export const searchCompanies = (query: string, page = 1) =>
+  tmdb<Paged<CompanySummary>>("/search/company", { query, page });
+
+// Well-known studios/networks, curated since TMDB has no "list all companies" endpoint.
+export const FEATURED_STUDIOS: { id: number; name: string; kind: "company" | "network" }[] = [
+  { id: 420, name: "Marvel Studios", kind: "company" },
+  { id: 174, name: "Warner Bros. Pictures", kind: "company" },
+  { id: 2, name: "Walt Disney Pictures", kind: "company" },
+  { id: 33, name: "Universal Pictures", kind: "company" },
+  { id: 4, name: "Paramount", kind: "company" },
+  { id: 5, name: "Columbia Pictures", kind: "company" },
+  { id: 25, name: "20th Century Fox", kind: "company" },
+  { id: 3268, name: "DreamWorks Pictures", kind: "company" },
+  { id: 521, name: "DreamWorks Animation", kind: "company" },
+  { id: 1, name: "Lucasfilm", kind: "company" },
+  { id: 923, name: "Legendary Pictures", kind: "company" },
+  { id: 41077, name: "A24", kind: "company" },
+  { id: 7505, name: "Blumhouse Productions", kind: "company" },
+  { id: 9993, name: "Studio Ghibli", kind: "company" },
+  { id: 2251, name: "Toho", kind: "company" },
+  { id: 213, name: "Netflix", kind: "network" },
+  { id: 1024, name: "Amazon", kind: "network" },
+  { id: 2739, name: "Apple TV+", kind: "network" },
+  { id: 49, name: "HBO", kind: "network" },
+  { id: 2552, name: "Hulu", kind: "network" },
+  { id: 6, name: "Nippon TV", kind: "network" },
+];
 
 export const getCollection = (id: number) => tmdb<CollectionDetails>(`/collection/${id}`);
 

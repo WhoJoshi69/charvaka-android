@@ -7,6 +7,7 @@ import { format, parseISO } from "date-fns";
 import { CheckCheck, ExternalLink, List as ListIcon, ThumbsDown, Plus } from "lucide-react-native";
 
 import { MediaCard } from "@/components/media-card";
+import { ProductionRow } from "@/components/studio-logo";
 import { CastRow, DetailActionBar, DetailHero, FactPanel, StatusPills } from "@/components/detail-parts";
 import { TrackerMenu } from "@/components/tracker-menu";
 import { CircleButton } from "@/components/ui/circle-button";
@@ -189,6 +190,7 @@ export default function TvPage() {
       </View>
 
       <CastRow cast={cast} onSeeAll={() => router.push(`/credits/tv/${show.id}`)} />
+      <ProductionRow networks={show.networks} companies={show.production_companies} />
 
       {show.recommendations?.results?.length ? (
         <View style={{ paddingTop: spacing[6] }}>

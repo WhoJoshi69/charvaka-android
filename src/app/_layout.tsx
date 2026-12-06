@@ -94,6 +94,7 @@ export default function RootLayout() {
             <Stack.Screen name="person/[id]" options={{ title: "" }} />
             <Stack.Screen name="collection/[id]" options={{ title: "" }} />
             <Stack.Screen name="lists/[name]" options={{ title: "" }} />
+            <Stack.Screen name="youtube/[id]" options={{ title: "" }} />
           </Stack>
           <Toast />
         </QueryClientProvider>

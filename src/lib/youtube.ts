@@ -1,0 +1,336 @@
+// YouTube subscriptions data layer, ported from the web app (charvaka/src/lib/youtube.ts).
+// Uses the same Supabase tables (`subscriptions`, `youtube_videos`) so both apps share state.
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
+
+import { db } from "./db";
+
+const YOUTUBE_API_KEY = "AIzaSyCMaaiSmUZNcqVG91y-Vriu8PathS-hjcw";
+const YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3";
+
+export const SUBSCRIPTIONS_TABLE = "subscriptions";
+export const YOUTUBE_VIDEOS_TABLE = "youtube_videos";
+const WATCHED_LIST = "watched";
+const SUBSCRIPTION_FEED_WINDOW_DAYS = 20;
+
+export type SubscriptionRow = {
+  id: string;
+  title: string;
+  thumbnail: string;
+  subscriber_count: string | null;
+  created_at: string;
+};
+
+export type YoutubeChannelSuggestion = { id: string; title: string; description: string; thumbnail: string };
+
+export type YoutubeChannelDetails = { id: string; title: string; thumbnail: string; subscriberCount: string | null };
+
+export type WatchedVideoRow = {
+  channel_id: string;
+  video_id: string;
+  list: string;
+  title: string | null;
+  thumbnail: string | null;
+  created_at: string;
+};
+
+export type YoutubeVideo = {
+  id: string;
+  title: string;
+  description: string;
+  thumbnail: string;
+  fallbackThumbnail: string;
+  publishedAt: string;
+  channelId: string;
+  channelTitle: string;
+};
+
+type Thumbs = { high?: { url: string }; medium?: { url: string }; default?: { url: string } };
+const bestThumb = (t?: Thumbs) => t?.high?.url ?? t?.medium?.url ?? t?.default?.url ?? "";
+
+export const maxResThumbnail = (videoId: string) => `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`;
+export const videoUrl = (videoId: string) => `https://www.youtube.com/watch?v=${videoId}`;
+
+/** 1234567 → "1.2M subscribers" */
+export function formatSubscribers(count: string | null | undefined) {
+  if (!count) return null;
+  const n = Number(count);
+  if (!Number.isFinite(n)) return null;
+  const short =
+    n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n);
+  return `${short.replace(".0", "")} subscribers`;
+}
+
+async function yt<T>(path: string, params: Record<string, string | undefined>): Promise<T> {
+  const url = new URL(`${YOUTUBE_API_BASE}/${path}`);
+  for (const [k, v] of Object.entries(params)) if (v !== undefined) url.searchParams.set(k, v);
+  url.searchParams.set("key", YOUTUBE_API_KEY);
+  const res = await fetch(url.toString());
+  if (!res.ok) throw new Error(`YouTube ${path} request failed (${res.status})`);
+  return (await res.json()) as T;
+}
+
+// ---------- YouTube API ----------
+
+export async function searchYoutubeChannels(query: string): Promise<YoutubeChannelSuggestion[]> {
+  const json = await yt<{ items?: { id: { channelId: string }; snippet: { title: string; description: string; thumbnails?: Thumbs } }[] }>(
+    "search",
+    { part: "snippet", type: "channel", maxResults: "10", q: query },
+  );
+  return (json.items ?? []).map((item) => ({
+    id: item.id.channelId,
+    title: item.snippet.title,
+    description: item.snippet.description,
+    thumbnail: bestThumb(item.snippet.thumbnails),
+  }));
+}
+
+async function getYoutubeChannelsByIds(channelIds: string[]): Promise<YoutubeChannelDetails[]> {
+  const out: YoutubeChannelDetails[] = [];
+  for (let i = 0; i < channelIds.length; i += 50) {
+    const json = await yt<{
+      items?: {
+        id: string;
+        snippet: { title: string; thumbnails?: Thumbs };
+        statistics?: { subscriberCount?: string; hiddenSubscriberCount?: boolean };
+      }[];
+    }>("channels", { part: "snippet,statistics", id: channelIds.slice(i, i + 50).join(",") });
+    for (const item of json.items ?? []) {
+      out.push({
+        id: item.id,
+        title: item.snippet.title,
+        thumbnail: bestThumb(item.snippet.thumbnails),
+        subscriberCount: item.statistics?.hiddenSubscriberCount ? null : (item.statistics?.subscriberCount ?? null),
+      });
+    }
+  }
+  return out;
+}
+
+// Uploads playlist ids never change, so remember them for the session to save API quota.
+const uploadsPlaylistCache = new Map<string, string | null>();
+
+async function getUploadsPlaylistId(channelId: string): Promise<string | null> {
+  if (uploadsPlaylistCache.has(channelId)) return uploadsPlaylistCache.get(channelId)!;
+  const json = await yt<{ items?: { contentDetails?: { relatedPlaylists?: { uploads?: string } } }[] }>("channels", {
+    part: "contentDetails",
+    id: channelId,
+  });
+  const id = json.items?.[0]?.contentDetails?.relatedPlaylists?.uploads ?? null;
+  uploadsPlaylistCache.set(channelId, id);
+  return id;
+}
+
+type PlaylistJson = {
+  nextPageToken?: string;
+  items?: {
+    snippet: { title: string; description: string; publishedAt: string; thumbnails?: Thumbs; resourceId: { videoId: string } };
+  }[];
+};
+
+function toVideo(item: NonNullable<PlaylistJson["items"]>[number], channel: { id: string; title: string }): YoutubeVideo {
+  const id = item.snippet.resourceId.videoId;
+  return {
+    id,
+    title: item.snippet.title,
+    description: item.snippet.description,
+    thumbnail: maxResThumbnail(id),
+    fallbackThumbnail: bestThumb(item.snippet.thumbnails),
+    publishedAt: item.snippet.publishedAt,
+    channelId: channel.id,
+    channelTitle: channel.title,
+  };
+}
+
+export type YoutubeVideoPage = { videos: YoutubeVideo[]; nextPageToken: string | null };
+
+export async function getChannelVideos(
+  channel: { id: string; title: string },
+  pageToken?: string,
+): Promise<YoutubeVideoPage> {
+  const playlistId = await getUploadsPlaylistId(channel.id);
+  if (!playlistId) return { videos: [], nextPageToken: null };
+  const json = await yt<PlaylistJson>("playlistItems", { part: "snippet", maxResults: "24", playlistId, pageToken });
+  return { videos: (json.items ?? []).map((i) => toVideo(i, channel)), nextPageToken: json.nextPageToken ?? null };
+}
+
+async function getRecentChannelVideos(channel: { id: string; title: string }, sinceMs: number): Promise<YoutubeVideo[]> {
+  const playlistId = await getUploadsPlaylistId(channel.id);
+  if (!playlistId) return [];
+  const out: YoutubeVideo[] = [];
+  let pageToken: string | undefined;
+  for (let page = 0; page < 10; page++) {
+    let json: PlaylistJson;
+    try {
+      json = await yt<PlaylistJson>("playlistItems", { part: "snippet", maxResults: "50", playlistId, pageToken });
+    } catch {
+      break;
+    }
+    const items = json.items ?? [];
+    if (!items.length) break;
+    let hitCutoff = false;
+    for (const item of items) {
+      if (new Date(item.snippet.publishedAt).getTime() < sinceMs) {
+        hitCutoff = true;
+        break;
+      }
+      out.push(toVideo(item, channel));
+    }
+    pageToken = json.nextPageToken ?? undefined;
+    if (hitCutoff || !pageToken) break;
+  }
+  return out;
+}
+
+async function getSubscriptionFeed(channels: { id: string; title: string }[]): Promise<YoutubeVideo[]> {
+  const sinceMs = Date.now() - SUBSCRIPTION_FEED_WINDOW_DAYS * 864e5;
+  const perChannel = await Promise.all(channels.map((c) => getRecentChannelVideos(c, sinceMs).catch(() => [])));
+  return perChannel.flat().sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+}
+
+// ---------- hooks: YouTube API ----------
+
+export function useChannelSearch(query: string) {
+  return useQuery({
+    queryKey: ["youtube-channel-search", query],
+    queryFn: () => searchYoutubeChannels(query),
+    enabled: query.trim().length >= 2,
+    staleTime: 10 * 60_000,
+  });
+}
+
+export function useYoutubeChannelDetails(channelIds: string[]) {
+  const key = [...channelIds].sort().join(",");
+  return useQuery({
+    queryKey: ["youtube-channel-details", key],
+    queryFn: () => getYoutubeChannelsByIds(channelIds),
+    enabled: channelIds.length > 0,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useChannelVideos(channel: { id: string; title: string } | null) {
+  const query = useInfiniteQuery({
+    queryKey: ["youtube-channel-videos", channel?.id],
+    queryFn: ({ pageParam }) => getChannelVideos(channel!, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextPageToken ?? undefined,
+    enabled: !!channel,
+    staleTime: 5 * 60_000,
+  });
+  return { ...query, videos: query.data?.pages.flatMap((p) => p.videos) ?? [] };
+}
+
+export function useSubscriptionFeed(channels: { id: string; title: string }[]) {
+  const key = [...channels.map((c) => c.id)].sort().join(",");
+  return useQuery({
+    queryKey: ["youtube-subscription-feed", key],
+    queryFn: () => getSubscriptionFeed(channels),
+    enabled: channels.length > 0,
+    staleTime: 5 * 60_000,
+  });
+}
+
+// ---------- hooks: Supabase ----------
+
+async function fetchAll<T>(table: string, build: (q: ReturnType<typeof db.from>) => any): Promise<T[]> {
+  const size = 1000;
+  const out: T[] = [];
+  for (let page = 0; page < 30; page++) {
+    const { data, error } = await build(db.from(table)).range(page * size, page * size + size - 1);
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []) as T[];
+    out.push(...rows);
+    if (rows.length < size) break;
+  }
+  return out;
+}
+
+const WATCHED_KEY = ["youtube-watched-videos-all"];
+const SUBS_KEY = ["youtube-subscriptions"];
+
+export function useWatchedVideos() {
+  const { data, isLoading } = useQuery({
+    queryKey: WATCHED_KEY,
+    queryFn: () =>
+      fetchAll<WatchedVideoRow>(YOUTUBE_VIDEOS_TABLE, (q) => q.select("*").eq("list", WATCHED_LIST)),
+    staleTime: 60_000,
+  });
+  return useMemo(() => {
+    const ids = new Set((data ?? []).map((r) => r.video_id));
+    return { isLoading, isWatched: (videoId: string) => ids.has(videoId) };
+  }, [data, isLoading]);
+}
+
+export function useMarkVideosWatched() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (videos: YoutubeVideo[]) => {
+      const { data, error } = await db
+        .from(YOUTUBE_VIDEOS_TABLE)
+        .upsert(
+          videos.map((v) => ({
+            channel_id: v.channelId,
+            video_id: v.id,
+            list: WATCHED_LIST,
+            title: v.title,
+            thumbnail: v.thumbnail,
+          })),
+          { onConflict: "channel_id,video_id,list" },
+        )
+        .select();
+      if (error) throw new Error(error.message);
+      return (data ?? []) as WatchedVideoRow[];
+    },
+    onSuccess: (rows) =>
+      qc.setQueryData<WatchedVideoRow[]>(WATCHED_KEY, (prev) => {
+        const fresh = new Set(rows.map((r) => r.video_id));
+        return [...rows, ...(prev ?? []).filter((r) => !fresh.has(r.video_id))];
+      }),
+  });
+}
+
+export function useSubscriptions() {
+  const { data, isLoading, refetch, isRefetching } = useQuery({
+    queryKey: SUBS_KEY,
+    queryFn: () =>
+      fetchAll<SubscriptionRow>(SUBSCRIPTIONS_TABLE, (q) => q.select("*").order("created_at", { ascending: false })),
+    staleTime: 5 * 60_000,
+  });
+  return useMemo(() => {
+    const rows = data ?? [];
+    const ids = new Set(rows.map((r) => r.id));
+    return { rows, isLoading, refetch, isRefetching, isSubscribed: (id: string) => ids.has(id) };
+  }, [data, isLoading, refetch, isRefetching]);
+}
+
+export function useSubscriptionActions() {
+  const qc = useQueryClient();
+  const setRows = (updater: (rows: SubscriptionRow[]) => SubscriptionRow[]) =>
+    qc.setQueryData<SubscriptionRow[]>(SUBS_KEY, (prev) => updater(prev ?? []));
+
+  const subscribe = useMutation({
+    mutationFn: async (channel: { id: string; title: string; thumbnail: string }) => {
+      const [details] = await getYoutubeChannelsByIds([channel.id]).catch(() => []);
+      const { data, error } = await db
+        .from(SUBSCRIPTIONS_TABLE)
+        .insert({ ...channel, subscriber_count: details?.subscriberCount ?? null })
+        .select()
+        .single();
+      if (error) throw new Error(error.message);
+      return data as SubscriptionRow;
+    },
+    onSuccess: (row) => setRows((rows) => [row, ...rows.filter((r) => r.id !== row.id)]),
+  });
+
+  const unsubscribe = useMutation({
+    mutationFn: async (channelId: string) => {
+      const { error } = await db.from(SUBSCRIPTIONS_TABLE).delete().eq("id", channelId);
+      if (error) throw new Error(error.message);
+      return channelId;
+    },
+    onSuccess: (channelId) => setRows((rows) => rows.filter((r) => r.id !== channelId)),
+  });
+
+  return { subscribe, unsubscribe };
+}

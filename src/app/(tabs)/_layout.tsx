@@ -1,7 +1,7 @@
 import { Tabs } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Clapperboard, House, Search, UserRound } from "lucide-react-native";
+import { Clapperboard, House, Search, TvMinimalPlay, UserRound } from "lucide-react-native";
 
 import { colors, radius } from "@/constants/theme";
 
@@ -34,7 +34,7 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: colors.mutedForeground,
         sceneStyle: { backgroundColor: colors.background },
         tabBarItemStyle: { height: 64, paddingTop: 0, justifyContent: "center", alignItems: "center" },
-        tabBarIconStyle: { width: 80, height: 48 },
+        tabBarIconStyle: { width: 64, height: 48 },
         tabBarStyle: {
           position: "absolute",
           left: 0,
@@ -68,6 +68,10 @@ export default function TabsLayout() {
         options={{ title: "Trailers", tabBarIcon: ({ focused }) => <TabIcon Icon={Clapperboard} focused={focused} /> }}
       />
       <Tabs.Screen
+        name="youtube"
+        options={{ title: "YouTube", tabBarIcon: ({ focused }) => <TabIcon Icon={TvMinimalPlay} focused={focused} fill={false} /> }}
+      />
+      <Tabs.Screen
         name="library"
         options={{ title: "Library", tabBarIcon: ({ focused }) => <TabIcon Icon={UserRound} focused={focused} /> }}
       />
@@ -77,8 +81,8 @@ export default function TabsLayout() {
 
 const styles = StyleSheet.create({
   iconPill: {
-    width: 76,
-    height: 48,
+    width: 62,
+    height: 46,
     borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",

@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { colors, radius, spacing } from "@/constants/theme";
+import { haptics } from "@/lib/haptics";
 import { ThemedText } from "./themed-text";
 
 export function SegmentedTabs<T extends string>({
@@ -22,7 +23,10 @@ export function SegmentedTabs<T extends string>({
         return (
           <Pressable
             key={opt.value}
-            onPress={() => onChange(opt.value)}
+            onPress={() => {
+              if (opt.value !== value) haptics.select();
+              onChange(opt.value);
+            }}
             style={[styles.tab, stretch && styles.tabStretch, active && styles.tabActive]}
           >
             <ThemedText numberOfLines={1} style={[styles.label, stretch && styles.labelStretch, active && styles.labelActive]}>{opt.label}</ThemedText>

@@ -1,7 +1,14 @@
-import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Animated, Easing, Modal, PanResponder, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { colors, radius, spacing } from "@/constants/theme";
 
+const DISMISS_DISTANCE = 90;
+
+/**
+ * Bottom sheet: the backdrop fades while the sheet springs up, and it can be dragged down by its
+ * handle to dismiss. Closing animates out before the modal unmounts.
+ */
 export function ActionSheet({
   open,
   onOpenChange,
@@ -11,14 +18,55 @@ export function ActionSheet({
   onOpenChange: (open: boolean) => void;
   children: React.ReactNode;
 }) {
+  const { height } = useWindowDimensions();
+  const [mounted, setMounted] = useState(open);
+  const progress = useRef(new Animated.Value(0)).current; // 0 hidden → 1 shown
+  const drag = useRef(new Animated.Value(0)).current; // extra downward drag while swiping
+
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+      drag.setValue(0);
+      Animated.spring(progress, { toValue: 1, damping: 22, stiffness: 240, mass: 0.9, useNativeDriver: true }).start();
+    } else if (mounted) {
+      Animated.timing(progress, { toValue: 0, duration: 200, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(
+        ({ finished }) => finished && setMounted(false),
+      );
+    }
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: (_, g) => g.dy > 4,
+        onPanResponderMove: (_, g) => drag.setValue(Math.max(0, g.dy)),
+        onPanResponderRelease: (_, g) => {
+          if (g.dy > DISMISS_DISTANCE || g.vy > 1.2) onOpenChange(false);
+          else Animated.spring(drag, { toValue: 0, damping: 20, stiffness: 300, useNativeDriver: true }).start();
+        },
+      }),
+    [drag, onOpenChange],
+  );
+
+  const translateY = Animated.add(
+    progress.interpolate({ inputRange: [0, 1], outputRange: [height * 0.6, 0] }),
+    drag,
+  );
+
   return (
-    <Modal visible={open} transparent animationType="slide" onRequestClose={() => onOpenChange(false)}>
-      <Pressable style={styles.backdrop} onPress={() => onOpenChange(false)}>
-        <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
-          <View style={styles.grabber} />
+    <Modal visible={mounted} transparent animationType="none" statusBarTranslucent onRequestClose={() => onOpenChange(false)}>
+      <View style={styles.root}>
+        <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: progress }]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => onOpenChange(false)} />
+        </Animated.View>
+        <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
+          <View {...pan.panHandlers} style={styles.handleZone}>
+            <View style={styles.grabber} />
+          </View>
           <ScrollView bounces={false}>{children}</ScrollView>
-        </Pressable>
-      </Pressable>
+        </Animated.View>
+      </View>
     </Modal>
   );
 }
@@ -41,17 +89,14 @@ export function ActionSheetItem({
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.6)",
-    justifyContent: "flex-end",
-  },
+  root: { flex: 1, justifyContent: "flex-end" },
+  backdrop: { backgroundColor: "rgba(0,0,0,0.6)" },
+  handleZone: { paddingTop: spacing[1], paddingBottom: spacing[2] },
   sheet: {
     backgroundColor: colors.popover,
     borderTopLeftRadius: radius["3xl"],
     borderTopRightRadius: radius["3xl"],
     paddingBottom: spacing[8],
-    paddingTop: spacing[2],
     maxHeight: "75%",
   },
   grabber: {

@@ -2,9 +2,10 @@ import { StyleSheet, TextInput, type TextInputProps } from "react-native";
 
 import { colors, radius, spacing } from "@/constants/theme";
 
-export function Input({ style, ...rest }: TextInputProps) {
+export function Input({ style, ref, ...rest }: TextInputProps & { ref?: React.Ref<React.ComponentRef<typeof TextInput>> }) {
   return (
     <TextInput
+      ref={ref}
       placeholderTextColor={colors.mutedForeground}
       style={[styles.base, style]}
       {...rest}

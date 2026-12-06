@@ -7,6 +7,7 @@ import { ExternalLink, Heart, MoreVertical, Star } from "lucide-react-native";
 
 import { StatusBadges, TrackerMenu } from "@/components/tracker-menu";
 import { Button } from "@/components/ui/button";
+import { PressableScale } from "@/components/ui/pressable-scale";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { ThemedText } from "@/components/ui/themed-text";
 import { useRiseIn } from "@/hooks/use-rise-in";
@@ -54,11 +55,11 @@ function FilmographyCard({ item, roleLabel, index }: { item: PersonCreditItem; r
 
   return (
     <Animated.View style={[{ width }, riseStyle]}>
-      <Pressable
+      <PressableScale
         onPress={() => router.push(kind === "movie" ? `/movie/${item.id}` : `/tv/${item.id}`)}
         onLongPress={() => setMenuOpen(true)}
         delayLongPress={350}
-        style={({ pressed }) => pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] }}
+        scaleTo={0.95}
       >
         <View style={[styles.filmPoster, { width, height: width * 1.5 }]}>
           {poster ? (
@@ -99,7 +100,7 @@ function FilmographyCard({ item, roleLabel, index }: { item: PersonCreditItem; r
         <ThemedText variant="muted" numberOfLines={1} style={{ fontSize: 11 }}>
           {roleLabel || "—"}
         </ThemedText>
-      </Pressable>
+      </PressableScale>
     </Animated.View>
   );
 }

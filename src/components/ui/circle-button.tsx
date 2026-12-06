@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 
 import { colors, radius } from "@/constants/theme";
+import { PressableScale } from "./pressable-scale";
 
 /**
  * Round icon button used across the Moviebase-style UI: header actions,
@@ -12,7 +13,7 @@ export function CircleButton({
   style,
   children,
   ...rest
-}: PressableProps & {
+}: Omit<PressableProps, "style"> & {
   size?: number;
   /** default: slate surface; active: solid orange; soft: orange-tinted; glass: translucent over imagery */
   tone?: "default" | "active" | "soft" | "glass";
@@ -20,19 +21,14 @@ export function CircleButton({
   children: React.ReactNode;
 }) {
   return (
-    <Pressable
+    <PressableScale
       hitSlop={6}
-      style={({ pressed }) => [
-        styles.base,
-        { width: size, height: size },
-        toneStyles[tone],
-        pressed && { opacity: 0.75 },
-        style,
-      ]}
+      scaleTo={0.88}
+      style={[styles.base, { width: size, height: size }, toneStyles[tone], style]}
       {...rest}
     >
       {children}
-    </Pressable>
+    </PressableScale>
   );
 }
 

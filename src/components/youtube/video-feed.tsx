@@ -7,6 +7,7 @@ import { Shimmer } from "@/components/shimmer";
 import { Button } from "@/components/ui/button";
 import { ThemedText } from "@/components/ui/themed-text";
 import { colors, fonts, radius, spacing, TAB_BAR_CLEARANCE } from "@/constants/theme";
+import { haptics } from "@/lib/haptics";
 import { toast } from "@/lib/toast";
 import { useMarkVideosWatched, type YoutubeVideo } from "@/lib/youtube";
 import { VideoCard } from "./video-card";
@@ -73,7 +74,9 @@ export function VideoFeed({
 
   const mark = async (list: YoutubeVideo[]) => {
     try {
-      await markWatched.mutateAsync(list);
+      const pending = markWatched.mutateAsync(list);
+      haptics.success();
+      await pending;
       toast.success(list.length === 1 ? "Marked as watched" : `Marked ${list.length} videos as watched`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't mark as watched");

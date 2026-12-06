@@ -6,9 +6,11 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Bookmark, Check, ChevronLeft, Heart, ListPlus, Play, ThumbsDown } from "lucide-react-native";
 
+import { PressableScale } from "@/components/ui/pressable-scale";
 import { SectionHeader } from "@/components/ui/section-header";
 import { ThemedText } from "@/components/ui/themed-text";
 import { colors, fonts, radius, spacing } from "@/constants/theme";
+import { haptics } from "@/lib/haptics";
 import { IMG } from "@/lib/tmdb";
 import { useFavoriteActorActions, useFavoriteActors } from "@/lib/favorites";
 
@@ -197,18 +199,18 @@ function ActionButton({
   label: string;
 }) {
   return (
-    <Pressable
-      onPress={onPress}
+    <PressableScale
+      onPress={() => {
+        haptics.tap();
+        onPress?.();
+      }}
       accessibilityLabel={label}
       hitSlop={4}
-      style={({ pressed }) => [
-        styles.actionBtn,
-        active && (danger ? styles.actionBtnDanger : styles.actionBtnActive),
-        pressed && { opacity: 0.7 },
-      ]}
+      scaleTo={0.86}
+      style={[styles.actionBtn, active && (danger ? styles.actionBtnDanger : styles.actionBtnActive)]}
     >
       {children}
-    </Pressable>
+    </PressableScale>
   );
 }
 

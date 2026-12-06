@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useRouter } from "expo-router";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { Plus } from "lucide-react-native";
 import Animated from "react-native-reanimated";
 
 import { Shimmer } from "@/components/shimmer";
+import { PressableScale } from "@/components/ui/pressable-scale";
 import { StatusBadges, TrackerMenu } from "@/components/tracker-menu";
 import { ThemedText } from "@/components/ui/themed-text";
 import { useRiseIn } from "@/hooks/use-rise-in";
@@ -39,12 +40,7 @@ export function MediaCard({
 
   return (
     <Animated.View style={[{ width }, riseStyle]}>
-      <Pressable
-        onPress={goToDetail}
-        onLongPress={() => setMenuOpen(true)}
-        delayLongPress={350}
-        style={({ pressed }) => pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] }}
-      >
+      <PressableScale onPress={goToDetail} onLongPress={() => setMenuOpen(true)} delayLongPress={350} scaleTo={0.95}>
         <View style={[styles.poster, { width, height: width * 1.5 }]}>
           {poster ? (
             <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
@@ -87,7 +83,7 @@ export function MediaCard({
             {year ?? "TBA"} • {kind === "movie" ? "Movie" : "TV"}
           </ThemedText>
         </View>
-      </Pressable>
+      </PressableScale>
     </Animated.View>
   );
 }
@@ -99,7 +95,7 @@ export function PersonCard({ item, index = 0, width = CARD_WIDTH }: { item: Tmdb
 
   return (
     <Animated.View style={[{ width }, riseStyle]}>
-      <Pressable onPress={() => router.push(`/person/${item.id}`)}>
+      <PressableScale onPress={() => router.push(`/person/${item.id}`)} scaleTo={0.95}>
         <View style={[styles.poster, { width, height: width * 1.5 }]}>
           {photo ? (
             <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
@@ -117,7 +113,7 @@ export function PersonCard({ item, index = 0, width = CARD_WIDTH }: { item: Tmdb
             {item.known_for_department ?? "Person"}
           </ThemedText>
         </View>
-      </Pressable>
+      </PressableScale>
     </Animated.View>
   );
 }

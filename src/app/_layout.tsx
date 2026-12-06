@@ -109,6 +109,11 @@ export default function RootLayout() {
                   },
                   headerShadowVisible: false,
                   headerBackVisible: false,
+                  // iOS-style push (new page slides in over a parallaxing previous page) feels
+                  // smoother than Android's default fade; back swipe follows it in reverse.
+                  animation: "ios_from_right",
+                  gestureEnabled: true,
+                  fullScreenGestureEnabled: true,
                   headerLeft: () => <BackButton />,
                   contentStyle: { backgroundColor: colors.background },
                 }}

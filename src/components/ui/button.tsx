@@ -1,11 +1,12 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, type PressableProps, type ViewStyle } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, type PressableProps, type ViewStyle } from "react-native";
 
 import { colors, radius, spacing } from "@/constants/theme";
+import { PressableScale } from "./pressable-scale";
 
 export type ButtonVariant = "default" | "secondary" | "ghost" | "destructive";
 export type ButtonSize = "default" | "sm" | "lg" | "icon";
 
-type Props = PressableProps & {
+type Props = Omit<PressableProps, "style"> & {
   variant?: ButtonVariant;
   size?: ButtonSize;
   rounded?: boolean;
@@ -29,14 +30,14 @@ export function Button({
   const isTextChild = typeof children === "string";
 
   return (
-    <Pressable
+    <PressableScale
       disabled={disabled || loading}
-      style={({ pressed }) => [
+      scaleTo={0.96}
+      style={[
         styles.base,
         variantStyles[variant],
         sizeStyles[size],
         rounded && { borderRadius: radius.full },
-        pressed && styles.pressed,
         (disabled || loading) && styles.disabled,
         style,
       ]}
@@ -49,7 +50,7 @@ export function Button({
       ) : (
         children
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 

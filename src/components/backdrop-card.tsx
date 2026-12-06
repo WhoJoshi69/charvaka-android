@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useRouter } from "expo-router";
-import { FlatList, Pressable, StyleSheet, View } from "react-native";
+import { FlatList, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { format, isToday, isTomorrow, parseISO } from "date-fns";
 
 import { Shimmer } from "@/components/shimmer";
+import { PressableScale } from "@/components/ui/pressable-scale";
 import { TrackerMenu } from "@/components/tracker-menu";
 import { SectionHeader } from "@/components/ui/section-header";
 import { ThemedText } from "@/components/ui/themed-text";
@@ -46,8 +47,9 @@ export function BackdropCard({
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <Pressable
-      style={({ pressed }) => [{ width }, pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }]}
+    <PressableScale
+      style={{ width }}
+      scaleTo={0.97}
       onPress={() => router.push(kind === "movie" ? `/movie/${item.id}` : `/tv/${item.id}`)}
       onLongPress={() => setMenuOpen(true)}
       delayLongPress={350}
@@ -78,7 +80,7 @@ export function BackdropCard({
           {subtitle}
         </ThemedText>
       ) : null}
-    </Pressable>
+    </PressableScale>
   );
 }
 

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ThemedText } from "@/components/ui/themed-text";
 import { colors, fonts, radius, spacing } from "@/constants/theme";
+import { haptics } from "@/lib/haptics";
 import { toast } from "@/lib/toast";
 import {
   DISLIKED_TRAILER,
@@ -88,6 +89,7 @@ export function TrackerMenu({
         toast.success(`Removed from ${listName}`);
       } else {
         await add.mutateAsync(makeRow(listName));
+        haptics.success();
         toast.success(`Added to ${listName}`);
       }
     } catch (e) {
@@ -107,7 +109,16 @@ export function TrackerMenu({
 
   return (
     <>
-      {trigger ? <View onTouchEnd={() => setOpen(true)}>{trigger}</View> : null}
+      {trigger ? (
+        <View
+          onTouchEnd={() => {
+            haptics.tap();
+            setOpen(true);
+          }}
+        >
+          {trigger}
+        </View>
+      ) : null}
 
       <ActionSheet open={open} onOpenChange={setOpen}>
         {title ? (

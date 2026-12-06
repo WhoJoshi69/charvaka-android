@@ -1,6 +1,9 @@
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useFocusEffect } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { FlatList, StyleSheet, useWindowDimensions, View } from "react-native";
+import { FlatList, StyleSheet, useWindowDimensions, View, type TextInput } from "react-native";
+
+type TextInputRef = React.ComponentRef<typeof TextInput>;
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SearchX, Search as SearchIcon } from "lucide-react-native";
 
@@ -16,6 +19,16 @@ const GAP = spacing[3];
 
 export default function SearchScreen() {
   const [q, setQ] = useState("");
+  const inputRef = useRef<TextInputRef>(null);
+  // Not autoFocus: the tab pager pre-renders neighbouring tabs, which would pop the keyboard
+  // on launch. Focus only when the user actually lands on Search with nothing typed.
+  useFocusEffect(
+    useCallback(() => {
+      if (q) return;
+      const t = setTimeout(() => inputRef.current?.focus(), 250);
+      return () => clearTimeout(t);
+    }, [q]),
+  );
   const { width } = useWindowDimensions();
   const CARD_WIDTH = (width - spacing[4] * 2 - GAP * (COLUMNS - 1)) / COLUMNS;
   const { data, isLoading } = useQuery({
@@ -40,7 +53,7 @@ export default function SearchScreen() {
             onChangeText={setQ}
             placeholder="Movies, shows and people"
             style={styles.input}
-            autoFocus
+            ref={inputRef}
           />
         </View>
         {q ? (

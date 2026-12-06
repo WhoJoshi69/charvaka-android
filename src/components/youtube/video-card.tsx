@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Linking, Pressable, StyleSheet, View } from "react-native";
+import { Linking, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { formatDistanceToNowStrict } from "date-fns";
 import { Check } from "lucide-react-native";
 
 import { CircleButton } from "@/components/ui/circle-button";
+import { PressableScale } from "@/components/ui/pressable-scale";
 import { ThemedText } from "@/components/ui/themed-text";
 import { colors, fonts, radius, spacing } from "@/constants/theme";
 import { videoUrl, type YoutubeVideo } from "@/lib/youtube";
@@ -44,11 +45,12 @@ export function VideoCard({
   onMarkWatched: () => void;
 }) {
   return (
-    <Pressable
+    <PressableScale
       onPress={() => (selecting ? onToggleSelect() : Linking.openURL(videoUrl(video.id)))}
       onLongPress={onStartSelect}
       delayLongPress={350}
-      style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
+      scaleTo={0.98}
+      style={styles.card}
     >
       <View style={[styles.thumb, selected && styles.thumbSelected]}>
         <VideoThumbnail video={video} />
@@ -74,7 +76,7 @@ export function VideoCard({
           </CircleButton>
         ) : null}
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 

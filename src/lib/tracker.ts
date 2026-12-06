@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useMemo } from "react";
 import { db, TABLE } from "./db";
-import { dateOf, titleOf, yearOf, type MediaKind, type TmdbItem } from "./tmdb";
+import { dateOf, kindOf, titleOf, yearOf, type MediaKind, type TmdbItem } from "./tmdb";
 
 export type DbMediaType = "movie" | "show" | "episode";
 
@@ -27,7 +27,10 @@ export const WATCHED = "watched";
 export const WATCHLIST = "watchlist";
 // Same list name the web app uses, so both apps read and write the same rows.
 export const DISLIKED_TRAILER = "didn't like the trailer";
-export const isCustomList = (name: string) => name !== WATCHED && name !== WATCHLIST && name !== DISLIKED_TRAILER;
+// "Not interested": hidden titles are kept out of the discovery rows. Same list name as the web app.
+export const HIDDEN = "hide";
+export const isCustomList = (name: string) =>
+  name !== WATCHED && name !== WATCHLIST && name !== DISLIKED_TRAILER && name !== HIDDEN;
 
 const DRAFTS_KEY = "tracker:draft-lists";
 
@@ -89,7 +92,13 @@ export function useTrackerRows() {
   });
 }
 
-export type ItemStatus = { watched: boolean; watchlist: boolean; dislikedTrailer: boolean; lists: string[] };
+export type ItemStatus = {
+  watched: boolean;
+  watchlist: boolean;
+  dislikedTrailer: boolean;
+  hidden: boolean;
+  lists: string[];
+};
 
 export type TrackerIndex = {
   rows: TrackerRow[];
@@ -97,7 +106,7 @@ export type TrackerIndex = {
   lists: { name: string; movies: number; shows: number; total: number; poster?: TrackerRow }[];
 };
 
-const EMPTY: ItemStatus = { watched: false, watchlist: false, dislikedTrailer: false, lists: [] };
+const EMPTY: ItemStatus = { watched: false, watchlist: false, dislikedTrailer: false, hidden: false, lists: [] };
 
 function statusKey(tmdbId: number, mediaType: DbMediaType | null) {
   return `${mediaType ?? ""}:${tmdbId}`;
@@ -114,10 +123,11 @@ export function useTracker(): TrackerIndex & { isLoading: boolean } {
 
     for (const row of rows) {
       const key = statusKey(row.tmdbId, row.mediaType);
-      const entry = byId.get(key) ?? { watched: false, watchlist: false, dislikedTrailer: false, lists: [] };
+      const entry = byId.get(key) ?? { watched: false, watchlist: false, dislikedTrailer: false, hidden: false, lists: [] };
       if (row.listName === WATCHED) entry.watched = true;
       else if (row.listName === WATCHLIST) entry.watchlist = true;
       else if (row.listName === DISLIKED_TRAILER) entry.dislikedTrailer = true;
+      else if (row.listName === HIDDEN) entry.hidden = true;
       else entry.lists.push(row.listName);
       byId.set(key, entry);
 
@@ -143,6 +153,19 @@ export function useTracker(): TrackerIndex & { isLoading: boolean } {
         .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name)),
     };
   }, [data, isLoading, drafts]);
+}
+
+/** Drops titles the user hid ("not interested") from a discovery feed. */
+export function useVisibleItems(items: TmdbItem[] | undefined, kind?: MediaKind) {
+  const { status } = useTracker();
+  return useMemo(
+    () =>
+      (items ?? []).filter((i) => {
+        const k = kind ?? kindOf(i);
+        return !status(i.id, k === "movie" ? "movie" : "show").hidden;
+      }),
+    [items, kind, status],
+  );
 }
 
 export function rowFromItem(item: TmdbItem, kind: MediaKind, listName: string): TrackerRow {

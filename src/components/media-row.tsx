@@ -3,7 +3,8 @@ import { FlatList, StyleSheet, View } from "react-native";
 import { MediaCard, MediaCardSkeleton } from "@/components/media-card";
 import { SectionHeader } from "@/components/ui/section-header";
 import { spacing } from "@/constants/theme";
-import type { MediaKind, TmdbItem } from "@/lib/tmdb";
+import { type MediaKind, type TmdbItem } from "@/lib/tmdb";
+import { useVisibleItems } from "@/lib/tracker";
 
 const CARD_WIDTH = 120;
 const GAP = spacing[3];
@@ -21,6 +22,7 @@ export function MediaRow({
   kind?: MediaKind;
   isLoading?: boolean;
 }) {
+  const visible = useVisibleItems(items, kind);
   return (
     <View style={styles.section}>
       <SectionHeader title={title} onPress={onSeeAll} />
@@ -39,7 +41,7 @@ export function MediaRow({
         <FlatList
           horizontal
           showsHorizontalScrollIndicator={false}
-          data={(items ?? []).slice(0, 20)}
+          data={visible.slice(0, 20)}
           keyExtractor={(item, i) => `${item.id}-${i}`}
           contentContainerStyle={styles.listContent}
           ItemSeparatorComponent={() => <View style={{ width: GAP }} />}

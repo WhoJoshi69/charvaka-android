@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
-import { Trash2 } from "lucide-react-native";
+import { Check, ChevronDown, RotateCcw, Trash2 } from "lucide-react-native";
 
 import { MediaCard, MediaCardSkeleton } from "@/components/media-card";
 import { ActionSheet, ActionSheetItem } from "@/components/ui/action-sheet";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ThemedText } from "@/components/ui/themed-text";
 import { colors, radius, spacing, TAB_BAR_CLEARANCE } from "@/constants/theme";
 import { getMovie, getTv, type TmdbItem } from "@/lib/tmdb";
+import { haptics } from "@/lib/haptics";
 import { useTrackerActions, type TrackerRow } from "@/lib/tracker";
 
 function useRowItem(row: TrackerRow) {
@@ -176,6 +177,16 @@ export function TrackerGrid({
     return out;
   }, [filteredRows, sort]);
 
+  // Start from the top of the list again whenever the filters change.
+  useEffect(() => setVisibleCount(PAGE_SIZE), [releaseFilter, sort]);
+
+  const filtersActive = releaseFilter !== "all" || sort !== "added-desc";
+  const resetFilters = () => {
+    haptics.select();
+    setReleaseFilter("all");
+    setSort("added-desc");
+  };
+
   if (!rows.length)
     return (
       <View style={styles.emptyPanel}>
@@ -195,14 +206,33 @@ export function TrackerGrid({
   return (
     <View>
       <View style={styles.toolbar}>
-        <Pressable style={styles.filterChip} onPress={() => setReleaseSheetOpen(true)}>
-          <ThemedText style={styles.filterChipText}>{currentReleaseLabel}</ThemedText>
+        <Pressable
+          style={[styles.filterChip, releaseFilter !== "all" && styles.filterChipActive]}
+          onPress={() => setReleaseSheetOpen(true)}
+        >
+          <ThemedText style={[styles.filterChipText, releaseFilter !== "all" && styles.filterChipTextActive]}>
+            {currentReleaseLabel}
+          </ThemedText>
+          <ChevronDown size={14} color={releaseFilter !== "all" ? colors.primaryMutedForeground : colors.mutedForeground} />
         </Pressable>
-        <Pressable style={styles.filterChip} onPress={() => setSortSheetOpen(true)}>
-          <ThemedText style={styles.filterChipText} numberOfLines={1}>
+        <Pressable
+          style={[styles.filterChip, sort !== "added-desc" && styles.filterChipActive]}
+          onPress={() => setSortSheetOpen(true)}
+        >
+          <ThemedText
+            style={[styles.filterChipText, sort !== "added-desc" && styles.filterChipTextActive, { flexShrink: 1 }]}
+            numberOfLines={1}
+          >
             {currentSortLabel}
           </ThemedText>
+          <ChevronDown size={14} color={sort !== "added-desc" ? colors.primaryMutedForeground : colors.mutedForeground} />
         </Pressable>
+        {filtersActive ? (
+          <Pressable style={styles.resetChip} onPress={resetFilters} hitSlop={6} accessibilityLabel="Reset filters">
+            <RotateCcw size={14} color={colors.primary} />
+            <ThemedText style={styles.resetText}>Reset</ThemedText>
+          </Pressable>
+        ) : null}
         <ThemedText variant="muted" style={styles.counter}>
           {sortedRows.length} of {rows.length}
         </ThemedText>
@@ -211,6 +241,9 @@ export function TrackerGrid({
       {sortedRows.length === 0 ? (
         <View style={styles.emptyPanel}>
           <ThemedText variant="muted">No titles match these filters.</ThemedText>
+          <Button variant="secondary" rounded onPress={resetFilters}>
+            Reset filters
+          </Button>
         </View>
       ) : (
         <FlatList
@@ -236,7 +269,8 @@ export function TrackerGrid({
               setReleaseSheetOpen(false);
             }}
           >
-            <ThemedText>{o.label}</ThemedText>
+            <ThemedText style={{ flex: 1 }}>{o.label}</ThemedText>
+            {o.value === releaseFilter ? <Check size={18} color={colors.primary} /> : null}
           </ActionSheetItem>
         ))}
       </ActionSheet>
@@ -250,7 +284,8 @@ export function TrackerGrid({
               setSortSheetOpen(false);
             }}
           >
-            <ThemedText>{o.label}</ThemedText>
+            <ThemedText style={{ flex: 1 }}>{o.label}</ThemedText>
+            {o.value === sort ? <Check size={18} color={colors.primary} /> : null}
           </ActionSheetItem>
         ))}
       </ActionSheet>
@@ -267,13 +302,21 @@ const styles = StyleSheet.create({
     marginBottom: spacing[4],
   },
   filterChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
     borderRadius: radius.full,
     backgroundColor: colors.card,
-    paddingHorizontal: spacing[4],
+    paddingLeft: spacing[4],
+    paddingRight: spacing[3],
     paddingVertical: spacing[2],
     maxWidth: 170,
   },
+  filterChipActive: { backgroundColor: colors.primaryMuted },
   filterChipText: { fontSize: 14, fontFamily: "Roboto_500Medium" },
+  filterChipTextActive: { color: colors.primaryMutedForeground },
+  resetChip: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: spacing[1] },
+  resetText: { fontSize: 14, fontFamily: "Roboto_500Medium", color: colors.primary },
   counter: { marginLeft: "auto", fontSize: 14 },
   emptyPanel: {
     alignItems: "center",

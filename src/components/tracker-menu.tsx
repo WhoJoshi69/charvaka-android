@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Bookmark, Check, ListPlus, Loader2, Menu as MenuIcon, Plus, Eye, ThumbsDown } from "lucide-react-native";
+import { Bookmark, Check, ListPlus, Loader2, Menu as MenuIcon, Plus, Eye, EyeOff, ThumbsDown } from "lucide-react-native";
 
 import { ActionSheet, ActionSheetItem } from "@/components/ui/action-sheet";
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from "@/components/ui/dialog";
@@ -12,6 +12,7 @@ import { haptics } from "@/lib/haptics";
 import { toast } from "@/lib/toast";
 import {
   DISLIKED_TRAILER,
+  HIDDEN,
   WATCHED,
   WATCHLIST,
   useTracker,
@@ -33,6 +34,7 @@ export function StatusBadges({
   if (status.watchlist) chips.push({ Icon: Bookmark, tone: colors.primary });
   if (status.dislikedTrailer) chips.push({ Icon: ThumbsDown, tone: colors.destructive });
   if (status.lists.length) chips.push({ Icon: MenuIcon, tone: colors.teal });
+  if (status.hidden) chips.push({ Icon: EyeOff, tone: colors.mutedForeground });
 
   if (!chips.length) return null;
   const box = size === "sm" ? 20 : 24;
@@ -83,14 +85,15 @@ export function TrackerMenu({
   const busy = add.isPending || remove.isPending;
 
   const toggle = async (listName: string, active: boolean) => {
+    const hide = listName === HIDDEN;
     try {
       if (active) {
         await remove.mutateAsync({ listName, tmdbId, mediaType });
-        toast.success(`Removed from ${listName}`);
+        toast.success(hide ? "Unhidden" : `Removed from ${listName}`);
       } else {
         await add.mutateAsync(makeRow(listName));
         haptics.success();
-        toast.success(`Added to ${listName}`);
+        toast.success(hide ? "Hidden — it won't show up in your feeds" : `Added to ${listName}`);
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Something went wrong");
@@ -143,6 +146,10 @@ export function TrackerMenu({
             fill={s.dislikedTrailer ? colors.destructive : "transparent"}
           />
           <ThemedText>{s.dislikedTrailer ? "Remove from didn't like the trailer" : "Didn't like the trailer"}</ThemedText>
+        </ActionSheetItem>
+        <ActionSheetItem onPress={() => toggle(HIDDEN, s.hidden)}>
+          {s.hidden ? <Eye size={18} color={colors.foreground} /> : <EyeOff size={18} color={colors.foreground} />}
+          <ThemedText>{s.hidden ? "Unhide" : "Hide this title"}</ThemedText>
         </ActionSheetItem>
 
         <View style={styles.separator} />

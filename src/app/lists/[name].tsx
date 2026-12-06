@@ -12,7 +12,7 @@ import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { ThemedText } from "@/components/ui/themed-text";
 import { colors, spacing } from "@/constants/theme";
 import { toast } from "@/lib/toast";
-import { useTracker, useTrackerActions } from "@/lib/tracker";
+import { HIDDEN, useTracker, useTrackerActions } from "@/lib/tracker";
 
 export default function ListDetail() {
   const { name } = useLocalSearchParams<{ name: string }>();
@@ -22,6 +22,7 @@ export default function ListDetail() {
   const [renaming, setRenaming] = useState(false);
   const [newName, setNewName] = useState(name);
   const [tab, setTab] = useState<"movies" | "shows">("movies");
+  const isHidden = name === HIDDEN;
 
   const { movies, shows } = useMemo(() => {
     const mine = rows.filter((r) => r.listName === name);
@@ -47,14 +48,15 @@ export default function ListDetail() {
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: spacing[10] }}>
       <View style={styles.header}>
         <View>
-          <ThemedText variant="eyebrow">List</ThemedText>
+          <ThemedText variant="eyebrow">{isHidden ? "Not interested" : "List"}</ThemedText>
           <ThemedText style={{ fontSize: 30, fontFamily: "Roboto_700Bold", textTransform: "capitalize" }}>
-            {name}
+            {isHidden ? "Hidden titles" : name}
           </ThemedText>
           <ThemedText variant="muted">
             {movies.length} movies · {shows.length} TV entries
           </ThemedText>
         </View>
+        {isHidden ? null : (
         <View style={styles.actionsRow}>
           <RandomPickButton rows={rows.filter((r) => r.listName === name)} />
           <Button variant="secondary" size="icon" onPress={() => setRenaming(true)}>
@@ -64,7 +66,14 @@ export default function ListDetail() {
             <Trash2 size={18} color={colors.foreground} />
           </Button>
         </View>
+        )}
       </View>
+
+      {isHidden ? (
+        <ThemedText variant="muted" style={{ paddingHorizontal: spacing[4], marginTop: -spacing[2], marginBottom: spacing[4] }}>
+          These are kept out of your home feeds. Tap the bin on a poster to unhide it.
+        </ThemedText>
+      ) : null}
 
       <View style={styles.tabsWrap}>
         <SegmentedTabs

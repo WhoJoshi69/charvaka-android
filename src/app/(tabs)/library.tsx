@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Film, Heart, ListPlus, Plus, Trash2, Tv } from "lucide-react-native";
+import { ChevronRight, EyeOff, Film, Heart, ListPlus, Plus, Trash2, Tv } from "lucide-react-native";
 
 import { RandomPickButton } from "@/components/random-pick-button";
 import { Shimmer } from "@/components/shimmer";
@@ -18,7 +18,7 @@ import { colors, fonts, radius, spacing, TAB_BAR_CLEARANCE } from "@/constants/t
 import { IMG } from "@/lib/tmdb";
 import { toast } from "@/lib/toast";
 import { useFavoriteActorActions, useFavoriteActors, type FavoriteActorRow } from "@/lib/favorites";
-import { WATCHED, WATCHLIST, useTracker, useTrackerActions } from "@/lib/tracker";
+import { HIDDEN, WATCHED, WATCHLIST, useTracker, useTrackerActions } from "@/lib/tracker";
 
 type Section = "watchlist" | "history" | "lists" | "favorites";
 
@@ -106,8 +106,9 @@ function HistorySection() {
 
 function ListsSection() {
   const router = useRouter();
-  const { lists, isLoading } = useTracker();
+  const { lists, rows, isLoading } = useTracker();
   const { createList } = useTrackerActions();
+  const hiddenCount = useMemo(() => rows.filter((r) => r.listName === HIDDEN).length, [rows]);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
 
@@ -177,6 +178,19 @@ function ListsSection() {
           ))}
         </View>
       )}
+
+      {hiddenCount > 0 ? (
+        <Pressable style={styles.hiddenRow} onPress={() => router.push(`/lists/${HIDDEN}`)}>
+          <EyeOff size={18} color={colors.mutedForeground} />
+          <View style={{ flex: 1 }}>
+            <ThemedText style={{ fontFamily: fonts.sansMedium }}>Hidden titles</ThemedText>
+            <ThemedText variant="muted" style={{ fontSize: 12 }}>
+              {hiddenCount} kept out of your feeds
+            </ThemedText>
+          </View>
+          <ChevronRight size={18} color={colors.mutedForeground} />
+        </Pressable>
+      ) : null}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
@@ -298,6 +312,17 @@ export default function LibraryScreen() {
 }
 
 const styles = StyleSheet.create({
+  hiddenRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing[3],
+    marginHorizontal: spacing[4],
+    marginTop: spacing[4],
+    paddingHorizontal: spacing[4],
+    paddingVertical: spacing[3],
+    borderRadius: radius.xl,
+    backgroundColor: colors.surface,
+  },
   topSegmentWrap: { paddingHorizontal: spacing[4], paddingTop: spacing[3], paddingBottom: spacing[5] },
   sectionHeader: {
     flexDirection: "row",

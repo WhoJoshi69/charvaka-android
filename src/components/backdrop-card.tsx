@@ -11,7 +11,7 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { ThemedText } from "@/components/ui/themed-text";
 import { colors, fonts, radius, spacing } from "@/constants/theme";
 import { IMG, dateOf, kindOf, titleOf, type MediaKind, type TmdbItem } from "@/lib/tmdb";
-import { rowFromItem } from "@/lib/tracker";
+import { rowFromItem, useVisibleItems } from "@/lib/tracker";
 
 const CARD_WIDTH = 236;
 
@@ -99,7 +99,7 @@ export function BackdropRow({
   badgeFor?: (item: TmdbItem) => string | null;
   subtitleFor?: (item: TmdbItem) => string | undefined;
 }) {
-  const data = (items ?? []).filter((i) => i.backdrop_path).slice(0, 15);
+  const data = useVisibleItems(items, kind).filter((i) => i.backdrop_path).slice(0, 15);
 
   return (
     <View style={styles.section}>

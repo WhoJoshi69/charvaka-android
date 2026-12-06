@@ -211,8 +211,17 @@ export const getPerson = (id: number) =>
     append_to_response: "combined_credits,external_ids",
   });
 
-export const searchMulti = (query: string) =>
-  tmdb<Paged<TmdbItem>>("/search/multi", { query, include_adult: "false" });
+export const searchMulti = (query: string, page = 1) =>
+  tmdb<Paged<TmdbItem>>("/search/multi", { query, page, include_adult: "false" });
+
+export type SearchScope = "multi" | "movie" | "tv" | "person";
+
+/** One page of search results; single-type endpoints don't return media_type, so it's filled in. */
+export const searchPage = async (scope: SearchScope, query: string, page: number) => {
+  if (scope === "multi") return searchMulti(query, page);
+  const res = await tmdb<Paged<TmdbItem>>(`/search/${scope}`, { query, page, include_adult: "false" });
+  return { ...res, results: res.results.map((r) => ({ ...r, media_type: scope })) };
+};
 
 export const runtimeLabel = (m?: number | null) => {
   if (!m) return null;

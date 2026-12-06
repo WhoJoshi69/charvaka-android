@@ -1,3 +1,4 @@
+import { useState } from "react";
 import * as WebBrowser from "expo-web-browser";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
@@ -5,6 +6,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Play, Trash2 } from "lucide-react-native";
 
 import { Shimmer } from "@/components/shimmer";
+import { TrailerFeedList } from "@/components/trailer-feed";
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { ThemedText } from "@/components/ui/themed-text";
 import { colors, fonts, radius, spacing, TAB_BAR_CLEARANCE } from "@/constants/theme";
 import { useTrailerActions, useTrailerRows, type TrailerRow } from "@/lib/trailers";
@@ -56,15 +59,41 @@ function TrailerCard({ trailer }: { trailer: TrailerRow }) {
 export default function TrailersScreen() {
   const { data, isLoading } = useTrailerRows();
   const rows = data ?? [];
+  const [tab, setTab] = useState<"latest" | "saved">("latest");
+
+  const header = (
+    <View style={styles.header}>
+      <ThemedText style={styles.title}>Trailers</ThemedText>
+      <View style={{ marginTop: spacing[3] }}>
+        <SegmentedTabs
+          stretch
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "latest", label: "Latest" },
+            { value: "saved", label: `Saved (${rows.length})` },
+          ]}
+        />
+      </View>
+      {tab === "latest" ? (
+        <ThemedText variant="muted" style={{ fontSize: 13, marginTop: spacing[3] }}>
+          From FirstShowing.net. Titles you add to a list leave the feed.
+        </ThemedText>
+      ) : null}
+    </View>
+  );
+
+  if (tab === "latest") {
+    return (
+      <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.background }}>
+        <TrailerFeedList header={header} />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.background }}>
-      <View style={styles.header}>
-        <ThemedText style={styles.title}>Trailers</ThemedText>
-        <ThemedText variant="muted" style={{ fontSize: 15 }}>
-          {rows.length} saved
-        </ThemedText>
-      </View>
+      {header}
 
       {isLoading ? (
         <View style={{ paddingHorizontal: spacing[4], flexDirection: "row", flexWrap: "wrap", gap: spacing[4] }}>

@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { Check, CheckCheck, MoreHorizontal } from "lucide-react-native";
 
@@ -11,6 +12,18 @@ import { ThemedText } from "@/components/ui/themed-text";
 import { colors, fonts, radius, spacing } from "@/constants/theme";
 import { getSeason, getTv, IMG, runtimeLabel } from "@/lib/tmdb";
 import { WATCHED, rowFromEpisode, useTracker, useTrackerActions } from "@/lib/tracker";
+
+/** Muted paragraph clamped to a few lines; tap to expand or collapse. */
+function ExpandableText({ text, lines, style }: { text: string; lines: number; style?: object }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <Pressable onPress={() => setExpanded((v) => !v)} hitSlop={4}>
+      <ThemedText variant="muted" numberOfLines={expanded ? undefined : lines} style={[{ fontSize: 14, lineHeight: 20 }, style]}>
+        {text}
+      </ThemedText>
+    </Pressable>
+  );
+}
 
 export default function SeasonPage() {
   const { id, season } = useLocalSearchParams<{ id: string; season: string }>();
@@ -81,6 +94,11 @@ export default function SeasonPage() {
               </View>
             </View>
           </View>
+          {seasonData.overview ? (
+            <View style={{ paddingHorizontal: spacing[4], marginBottom: spacing[4] }}>
+              <ExpandableText text={seasonData.overview} lines={3} style={{ fontSize: 15, lineHeight: 22 }} />
+            </View>
+          ) : null}
           <View style={{ paddingHorizontal: spacing[4], marginBottom: spacing[4] }}>
             <Button rounded onPress={markAll} disabled={add.isPending || pct === 100}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -97,6 +115,7 @@ export default function SeasonPage() {
         const s = status(ep.id, "episode");
         const makeRow = (list: string) => rowFromEpisode(ep, show, list);
         return (
+          <View style={styles.episodeItem}>
           <View style={styles.episodeCard}>
             <View style={styles.episodeStillWrap}>
               {ep.still_path ? (
@@ -149,6 +168,8 @@ export default function SeasonPage() {
               />
             </View>
           </View>
+          {ep.overview ? <ExpandableText text={ep.overview} lines={2} style={{ marginTop: spacing[2] }} /> : null}
+          </View>
         );
       }}
     />
@@ -165,12 +186,11 @@ const styles = StyleSheet.create({
   progressLabels: { flexDirection: "row", justifyContent: "space-between", marginTop: spacing[1.5] },
   progressLabel: { fontSize: 14, fontFamily: fonts.sansMedium, color: colors.mutedForeground },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: "rgba(255,255,255,0.10)", marginHorizontal: spacing[4] },
+  episodeItem: { marginHorizontal: spacing[4], paddingVertical: spacing[3] },
   episodeCard: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing[3],
-    marginHorizontal: spacing[4],
-    paddingVertical: spacing[3],
   },
   episodeStillWrap: {
     width: 128,

@@ -282,11 +282,28 @@ export function useMarkVideosWatched() {
       if (error) throw new Error(error.message);
       return (data ?? []) as WatchedVideoRow[];
     },
-    onSuccess: (rows) =>
-      qc.setQueryData<WatchedVideoRow[]>(WATCHED_KEY, (prev) => {
-        const fresh = new Set(rows.map((r) => r.video_id));
-        return [...rows, ...(prev ?? []).filter((r) => !fresh.has(r.video_id))];
-      }),
+    // Optimistic: hide the videos from the feed right away; restore them if the save fails.
+    onMutate: async (videos) => {
+      await qc.cancelQueries({ queryKey: WATCHED_KEY });
+      const prev = qc.getQueryData<WatchedVideoRow[]>(WATCHED_KEY);
+      const now = new Date().toISOString();
+      const ids = new Set(videos.map((v) => v.id));
+      qc.setQueryData<WatchedVideoRow[]>(WATCHED_KEY, (old) => [
+        ...videos.map((v) => ({
+          channel_id: v.channelId,
+          video_id: v.id,
+          list: WATCHED_LIST,
+          title: v.title,
+          thumbnail: v.thumbnail,
+          created_at: now,
+        })),
+        ...(old ?? []).filter((r) => !ids.has(r.video_id)),
+      ]);
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(WATCHED_KEY, ctx.prev);
+    },
   });
 }
 

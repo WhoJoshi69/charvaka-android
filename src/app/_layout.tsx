@@ -1,11 +1,12 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Stack, useRouter } from "expo-router";
 import { ArrowLeft } from "lucide-react-native";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient } from "@tanstack/react-query";
+import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import Toast from "react-native-toast-message";
 import {
   useFonts,
@@ -17,13 +18,18 @@ import {
 
 import { CircleButton } from "@/components/ui/circle-button";
 import { colors, fonts } from "@/constants/theme";
+import { CACHE_MAX_AGE, persistOptions } from "@/lib/query-persist";
 import { draftLists } from "@/lib/tracker";
 
 SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1 } },
+  // gcTime must outlive the persisted cache, or restored queries are garbage-collected before use.
+  defaultOptions: { queries: { retry: 1, gcTime: CACHE_MAX_AGE } },
 });
+
+// Never keep the splash up longer than this, even if restoring the cache is slow or fails.
+const SPLASH_TIMEOUT_MS = 2500;
 
 // Seed the draft-lists cache before any screen reads it synchronously via
 // useTracker()/useTrackerActions() (AsyncStorage is async, React Query cache reads aren't).
@@ -63,41 +69,66 @@ export default function RootLayout() {
     Roboto_700Bold,
   });
 
-  useEffect(() => {
-    seedDraftLists().finally(() => {
-      if (fontsReady) SplashScreen.hideAsync();
-    });
-  }, [fontsReady]);
+  const [seeded, setSeeded] = useState(false);
+  const [restored, setRestored] = useState(false);
+  const [timedOut, setTimedOut] = useState(false);
 
-  if (!fontsReady) return null;
+  useEffect(() => {
+    seedDraftLists().finally(() => setSeeded(true));
+    const t = setTimeout(() => setTimedOut(true), SPLASH_TIMEOUT_MS);
+    return () => clearTimeout(t);
+  }, []);
+
+  // Keep the splash up until the on-device cache is back, so the first frame already shows
+  // the library, badges and feeds instead of empty placeholders.
+  const ready = fontsReady && seeded && (restored || timedOut);
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <QueryClientProvider client={queryClient}>
-          <StatusBar style="light" />
-          <Stack
-            screenOptions={{
-              headerStyle: { backgroundColor: colors.background },
-              headerTintColor: colors.foreground,
-              headerTitleStyle: { color: colors.foreground, fontFamily: fonts.sansBold, fontSize: 20 },
-              headerShadowVisible: false,
-              headerBackVisible: false,
-              headerLeft: () => <BackButton />,
-              contentStyle: { backgroundColor: colors.background },
-            }}
-          >
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="movie/[id]" options={overArtwork} />
-            <Stack.Screen name="tv/[id]/index" options={overArtwork} />
-            <Stack.Screen name="tv/[id]/season/[season]" options={{ title: "" }} />
-            <Stack.Screen name="person/[id]" options={{ title: "" }} />
-            <Stack.Screen name="collection/[id]" options={{ title: "" }} />
-            <Stack.Screen name="lists/[name]" options={{ title: "" }} />
-            <Stack.Screen name="youtube/[id]" options={{ title: "" }} />
-          </Stack>
-          <Toast />
-        </QueryClientProvider>
+        <PersistQueryClientProvider
+          client={queryClient}
+          persistOptions={persistOptions}
+          onSuccess={() => setRestored(true)}
+          onError={() => setRestored(true)}
+        >
+          {ready ? (
+            <>
+              <StatusBar style="light" />
+              <Stack
+                screenOptions={{
+                  headerStyle: { backgroundColor: colors.background },
+                  headerTintColor: colors.foreground,
+                  headerTitleStyle: {
+                    color: colors.foreground,
+                    fontFamily: fonts.sansBold,
+                    fontSize: 20,
+                  },
+                  headerShadowVisible: false,
+                  headerBackVisible: false,
+                  headerLeft: () => <BackButton />,
+                  contentStyle: { backgroundColor: colors.background },
+                }}
+              >
+                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                <Stack.Screen name="movie/[id]" options={overArtwork} />
+                <Stack.Screen name="tv/[id]/index" options={overArtwork} />
+                <Stack.Screen
+                  name="tv/[id]/season/[season]"
+                  options={{ title: "" }}
+                />
+                <Stack.Screen name="person/[id]" options={{ title: "" }} />
+                <Stack.Screen name="collection/[id]" options={{ title: "" }} />
+                <Stack.Screen name="lists/[name]" options={{ title: "" }} />
+                <Stack.Screen name="youtube/[id]" options={{ title: "" }} />
+              </Stack>
+              <Toast />
+            </>
+          ) : null}
+        </PersistQueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

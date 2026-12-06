@@ -194,19 +194,32 @@ export function useTrackerActions() {
   const setRows = (updater: (rows: TrackerRow[]) => TrackerRow[]) =>
     qc.setQueryData<TrackerRow[]>(["tracker"], (prev) => updater(prev ?? []));
 
+  // Optimistic: apply to the cache immediately so badges/buttons flip on tap, roll back on failure.
+  const snapshot = async () => {
+    await qc.cancelQueries({ queryKey: ["tracker"] });
+    return qc.getQueryData<TrackerRow[]>(["tracker"]);
+  };
+  const rollback = (_e: unknown, _v: unknown, ctx?: { prev?: TrackerRow[] }) => {
+    if (ctx?.prev) qc.setQueryData(["tracker"], ctx.prev);
+  };
+
   const add = useMutation({
     mutationFn: async (row: TrackerRow) => {
       const { error } = await db.from(TABLE).upsert(row, { onConflict: "listName,tmdbId,mediaType" });
       if (error) throw new Error(error.message);
       return row;
     },
-    onSuccess: (row) =>
+    onMutate: async (row) => {
+      const prev = await snapshot();
       setRows((rows) => [
         row,
         ...rows.filter(
           (r) => !(r.listName === row.listName && r.tmdbId === row.tmdbId && r.mediaType === row.mediaType),
         ),
-      ]),
+      ]);
+      return { prev };
+    },
+    onError: rollback,
   });
 
   const remove = useMutation({
@@ -225,13 +238,17 @@ export function useTrackerActions() {
       if (error) throw new Error(error.message);
       return { listName, tmdbId, mediaType };
     },
-    onSuccess: ({ listName, tmdbId, mediaType }) =>
+    onMutate: async ({ listName, tmdbId, mediaType }) => {
+      const prev = await snapshot();
       setRows((rows) =>
         rows.filter(
           (r) =>
             !(r.listName === listName && r.tmdbId === tmdbId && (!mediaType || r.mediaType === mediaType)),
         ),
-      ),
+      );
+      return { prev };
+    },
+    onError: rollback,
   });
 
   const deleteList = useMutation({

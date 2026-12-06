@@ -35,6 +35,9 @@ const PERSISTED_ROOTS = new Set([
   "trailer-match",
   "ai",
   "ai-slug",
+  "tmdb-match",
+  "letterboxd-popular",
+  "letterboxd-list",
 ]);
 
 // Heavy parts of a title's detail payload. Library cards only need poster/title/rating/dates,

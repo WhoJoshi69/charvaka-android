@@ -5,7 +5,7 @@ import { ActivityIndicator, FlatList, StyleSheet, useWindowDimensions, View, typ
 
 type TextInputRef = React.ComponentRef<typeof TextInput>;
 import { SafeAreaView } from "react-native-safe-area-context";
-import { CalendarDays, ChevronRight, Clapperboard, Building2, SearchX, Search as SearchIcon, Sparkles } from "lucide-react-native";
+import { CalendarDays, ListVideo, ChevronRight, Clapperboard, Building2, SearchX, Search as SearchIcon, Sparkles } from "lucide-react-native";
 
 import { MediaCard, MediaCardSkeleton, PersonCard } from "@/components/media-card";
 import { Input } from "@/components/ui/input";
@@ -157,6 +157,7 @@ export default function SearchScreen() {
 const DISCOVER = [
   { href: "/franchises", label: "Franchises", hint: "Sagas and cinematic universes", Icon: Clapperboard },
   { href: "/studios", label: "Studios & networks", hint: "Everything from one studio", Icon: Building2 },
+  { href: "/letterboxd", label: "Letterboxd lists", hint: "Open and track any public list", Icon: ListVideo },
   { href: "/releases", label: "Releases", hint: "What's out each day", Icon: CalendarDays },
 ] as const;
 

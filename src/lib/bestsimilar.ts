@@ -1,4 +1,5 @@
-import { kindOf, searchMulti, titleOf, yearOf, type MediaKind, type TmdbItem } from "@/lib/tmdb";
+import { titleOf, yearOf, type MediaKind, type TmdbItem } from "@/lib/tmdb";
+import { matchTitle, normTitle as norm, type MatchedItem } from "@/lib/tmdb-match";
 
 /**
  * bestsimilar.com scraping, ported from the web app's bestsimilar.server.ts. The phone talks to the
@@ -96,23 +97,11 @@ async function getHtml(url: string, referer: string) {
 
 // ---- TMDB matching ----
 
-export type AiItem = TmdbItem & { kind: MediaKind };
-
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
+export type AiItem = MatchedItem;
 
 async function resolveOne({ title, year }: SiteTitle): Promise<AiItem | null> {
   try {
-    const results = (await searchMulti(title)).results.filter(
-      (r) => r.media_type === "movie" || r.media_type === "tv",
-    );
-    const sameYear = (r: TmdbItem) => year != null && String(yearOf(r)) === year;
-    const sameName = (r: TmdbItem) => norm(titleOf(r)) === norm(title);
-    const match =
-      results.find((r) => sameName(r) && sameYear(r)) ??
-      results.find(sameYear) ??
-      results.find(sameName) ??
-      results[0];
-    return match ? { ...match, kind: kindOf(match) } : null;
+    return await matchTitle(title, year);
   } catch {
     return null;
   }

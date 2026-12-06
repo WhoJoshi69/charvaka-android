@@ -139,6 +139,8 @@ export default function RootLayout() {
                 <Stack.Screen name="ai/index" options={overArtwork} />
                 <Stack.Screen name="ai/tag/[slug]" options={{ title: "" }} />
                 <Stack.Screen name="ai/movie/[slug]" options={{ title: "" }} />
+                <Stack.Screen name="letterboxd/index" options={{ title: "" }} />
+                <Stack.Screen name="letterboxd/[owner]/[slug]" options={{ title: "" }} />
               </Stack>
               <Toast />
             </>

@@ -9,6 +9,7 @@ import { BackdropRow } from "@/components/backdrop-card";
 import { MediaRow } from "@/components/media-row";
 import { TrackerCard } from "@/components/tracker-grid";
 import { FeaturedStudiosRow } from "@/components/studio-logo";
+import { FranchisesRow } from "@/components/franchise-card";
 import { CircleButton } from "@/components/ui/circle-button";
 import { SectionHeader } from "@/components/ui/section-header";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
@@ -72,6 +73,7 @@ function MoviesHome() {
       <MediaRow title="In theatres" kind="movie" items={theatres.data?.results} isLoading={theatres.isLoading} />
       <MediaRow title="Popular movies" kind="movie" items={popular.data?.results} isLoading={popular.isLoading} />
       <MediaRow title="Top rated" kind="movie" items={topRated.data?.results} isLoading={topRated.isLoading} />
+      <FranchisesRow onSeeAll={() => router.push("/franchises")} />
       <FeaturedStudiosRow kind="company" onSeeAll={() => router.push("/studios")} />
     </>
   );

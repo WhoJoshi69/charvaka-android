@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
@@ -32,12 +33,18 @@ export function MediaCard({
   const poster = IMG(item.poster_path, "w500");
   const year = yearOf(item);
   const riseStyle = useRiseIn(index);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const goToDetail = () => router.push(kind === "movie" ? `/movie/${item.id}` : `/tv/${item.id}`);
 
   return (
     <Animated.View style={[{ width }, riseStyle]}>
-      <Pressable onPress={goToDetail}>
+      <Pressable
+        onPress={goToDetail}
+        onLongPress={() => setMenuOpen(true)}
+        delayLongPress={350}
+        style={({ pressed }) => pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] }}
+      >
         <View style={[styles.poster, { width, height: width * 1.5 }]}>
           {poster ? (
             <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
@@ -61,6 +68,9 @@ export function MediaCard({
             tmdbId={item.id}
             mediaType={kind === "movie" ? "movie" : "show"}
             makeRow={(list) => rowFromItem(item, kind, list)}
+            title={titleOf(item)}
+            open={menuOpen}
+            onOpenChange={setMenuOpen}
             trigger={
               <View style={styles.menuTrigger}>
                 <Plus size={20} color={colors.foreground} strokeWidth={2.2} />

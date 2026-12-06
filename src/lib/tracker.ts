@@ -25,7 +25,9 @@ export type TrackerRow = {
 
 export const WATCHED = "watched";
 export const WATCHLIST = "watchlist";
-export const isCustomList = (name: string) => name !== WATCHED && name !== WATCHLIST;
+// Same list name the web app uses, so both apps read and write the same rows.
+export const DISLIKED_TRAILER = "didn't like the trailer";
+export const isCustomList = (name: string) => name !== WATCHED && name !== WATCHLIST && name !== DISLIKED_TRAILER;
 
 const DRAFTS_KEY = "tracker:draft-lists";
 
@@ -87,7 +89,7 @@ export function useTrackerRows() {
   });
 }
 
-export type ItemStatus = { watched: boolean; watchlist: boolean; lists: string[] };
+export type ItemStatus = { watched: boolean; watchlist: boolean; dislikedTrailer: boolean; lists: string[] };
 
 export type TrackerIndex = {
   rows: TrackerRow[];
@@ -95,7 +97,7 @@ export type TrackerIndex = {
   lists: { name: string; movies: number; shows: number; total: number; poster?: TrackerRow }[];
 };
 
-const EMPTY: ItemStatus = { watched: false, watchlist: false, lists: [] };
+const EMPTY: ItemStatus = { watched: false, watchlist: false, dislikedTrailer: false, lists: [] };
 
 function statusKey(tmdbId: number, mediaType: DbMediaType | null) {
   return `${mediaType ?? ""}:${tmdbId}`;
@@ -112,9 +114,10 @@ export function useTracker(): TrackerIndex & { isLoading: boolean } {
 
     for (const row of rows) {
       const key = statusKey(row.tmdbId, row.mediaType);
-      const entry = byId.get(key) ?? { watched: false, watchlist: false, lists: [] };
+      const entry = byId.get(key) ?? { watched: false, watchlist: false, dislikedTrailer: false, lists: [] };
       if (row.listName === WATCHED) entry.watched = true;
       else if (row.listName === WATCHLIST) entry.watchlist = true;
+      else if (row.listName === DISLIKED_TRAILER) entry.dislikedTrailer = true;
       else entry.lists.push(row.listName);
       byId.set(key, entry);
 

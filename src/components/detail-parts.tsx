@@ -4,7 +4,7 @@ import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from "reac
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Bookmark, Check, ChevronLeft, Heart, ListPlus, Play } from "lucide-react-native";
+import { Bookmark, Check, ChevronLeft, Heart, ListPlus, Play, ThumbsDown } from "lucide-react-native";
 
 import { SectionHeader } from "@/components/ui/section-header";
 import { ThemedText } from "@/components/ui/themed-text";
@@ -184,11 +184,14 @@ export function DetailHero({
 /** One round button inside the action bar; `active` paints it with the soft orange wash. */
 function ActionButton({
   active,
+  danger,
   onPress,
   children,
   label,
 }: {
   active?: boolean;
+  /** Active state uses the red wash instead of orange (e.g. "didn't like the trailer"). */
+  danger?: boolean;
   onPress?: () => void;
   children: React.ReactNode;
   label: string;
@@ -198,7 +201,11 @@ function ActionButton({
       onPress={onPress}
       accessibilityLabel={label}
       hitSlop={4}
-      style={({ pressed }) => [styles.actionBtn, active && styles.actionBtnActive, pressed && { opacity: 0.7 }]}
+      style={({ pressed }) => [
+        styles.actionBtn,
+        active && (danger ? styles.actionBtnDanger : styles.actionBtnActive),
+        pressed && { opacity: 0.7 },
+      ]}
     >
       {children}
     </Pressable>
@@ -206,23 +213,27 @@ function ActionButton({
 }
 
 /**
- * Moviebase's pill-shaped action bar under the title: watched, watchlist, lists, trailer.
+ * Moviebase's pill-shaped action bar under the title: watched, watchlist, lists, didn't-like-trailer, trailer.
  * `listTrigger` wraps the list button in whatever opens the tracker sheet.
  */
 export function DetailActionBar({
   watched,
   watchlist,
   inLists,
+  dislikedTrailer,
   onToggleWatched,
   onToggleWatchlist,
+  onToggleDislikedTrailer,
   renderListTrigger,
   onTrailer,
 }: {
   watched: boolean;
   watchlist: boolean;
   inLists: boolean;
+  dislikedTrailer: boolean;
   onToggleWatched: () => void;
   onToggleWatchlist: () => void;
+  onToggleDislikedTrailer: () => void;
   renderListTrigger: (button: React.ReactNode) => React.ReactNode;
   onTrailer?: () => void;
 }) {
@@ -240,6 +251,19 @@ export function DetailActionBar({
           <ListPlus size={23} color={tint(inLists)} strokeWidth={2.2} />
         </View>,
       )}
+      <ActionButton
+        label={dislikedTrailer ? "Remove from didn't like the trailer" : "Didn't like the trailer"}
+        active={dislikedTrailer}
+        danger
+        onPress={onToggleDislikedTrailer}
+      >
+        <ThumbsDown
+          size={21}
+          color={dislikedTrailer ? colors.destructive : colors.foreground}
+          fill={dislikedTrailer ? colors.destructive : "transparent"}
+          strokeWidth={2.2}
+        />
+      </ActionButton>
       {onTrailer ? (
         <ActionButton label="Play trailer" onPress={onTrailer}>
           <Play size={21} color={colors.foreground} fill={colors.foreground} />
@@ -371,21 +395,22 @@ const styles = StyleSheet.create({
   actionBar: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing[3],
-    padding: 7,
+    gap: spacing[1.5],
+    padding: 6,
     borderRadius: radius.full,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.12)",
   },
   actionBtn: {
-    width: 58,
-    height: 58,
+    width: 54,
+    height: 54,
     borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
   },
   actionBtnActive: { backgroundColor: colors.primarySoft },
+  actionBtnDanger: { backgroundColor: "rgba(239,75,75,0.18)" },
   pillRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: spacing[2], marginTop: spacing[3] },
   pill: {
     flexDirection: "row",
@@ -398,7 +423,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[3],
     paddingVertical: 5,
   },
-  pillText: { fontSize: 13, fontFamily: fonts.sansMedium, color: colors.mutedForeground, textTransform: "capitalize" },
+  pillText: { fontSize: 13, fontFamily: fonts.sansMedium, color: colors.mutedForeground },
   overview: { paddingHorizontal: spacing[4], marginTop: spacing[6] },
   tagline: { fontFamily: fonts.sansBold, fontSize: 16, marginBottom: spacing[2] },
   overviewText: { fontSize: 15, lineHeight: 22 },

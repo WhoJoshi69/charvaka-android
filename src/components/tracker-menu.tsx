@@ -1,15 +1,16 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Bookmark, Check, ListPlus, Loader2, Menu as MenuIcon, Plus, Eye } from "lucide-react-native";
+import { Bookmark, Check, ListPlus, Loader2, Menu as MenuIcon, Plus, Eye, ThumbsDown } from "lucide-react-native";
 
 import { ActionSheet, ActionSheetItem } from "@/components/ui/action-sheet";
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ThemedText } from "@/components/ui/themed-text";
-import { colors, radius, spacing } from "@/constants/theme";
+import { colors, fonts, radius, spacing } from "@/constants/theme";
 import { toast } from "@/lib/toast";
 import {
+  DISLIKED_TRAILER,
   WATCHED,
   WATCHLIST,
   useTracker,
@@ -29,6 +30,7 @@ export function StatusBadges({
   const chips: { Icon: typeof Check; tone: string }[] = [];
   if (status.watched) chips.push({ Icon: Check, tone: colors.chart4 });
   if (status.watchlist) chips.push({ Icon: Bookmark, tone: colors.primary });
+  if (status.dislikedTrailer) chips.push({ Icon: ThumbsDown, tone: colors.destructive });
   if (status.lists.length) chips.push({ Icon: MenuIcon, tone: colors.teal });
 
   if (!chips.length) return null;
@@ -51,15 +53,29 @@ export function TrackerMenu({
   mediaType,
   makeRow,
   trigger,
+  title,
+  open: openProp,
+  onOpenChange,
 }: {
   tmdbId: number;
   mediaType?: DbMediaType;
   makeRow: (listName: string) => TrackerRow;
-  trigger: React.ReactNode;
+  /** Tapping this opens the sheet. Optional when the sheet is opened another way (e.g. long-press). */
+  trigger?: React.ReactNode;
+  /** Shown at the top of the sheet so it's clear which title the actions apply to. */
+  title?: string;
+  /** Controlled open state, for opening the sheet from outside (long-press on a poster). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const { status, lists } = useTracker();
   const { add, remove, createList } = useTrackerActions();
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (next: boolean) => {
+    if (openProp === undefined) setOpenState(next);
+    onOpenChange?.(next);
+  };
   const [newListOpen, setNewListOpen] = useState(false);
   const [name, setName] = useState("");
   const s = status(tmdbId, mediaType);
@@ -91,9 +107,16 @@ export function TrackerMenu({
 
   return (
     <>
-      <View onTouchEnd={() => setOpen(true)}>{trigger}</View>
+      {trigger ? <View onTouchEnd={() => setOpen(true)}>{trigger}</View> : null}
 
       <ActionSheet open={open} onOpenChange={setOpen}>
+        {title ? (
+          <View style={styles.sheetTitle}>
+            <ThemedText numberOfLines={1} style={styles.sheetTitleText}>
+              {title}
+            </ThemedText>
+          </View>
+        ) : null}
         <ActionSheetItem onPress={() => toggle(WATCHED, s.watched)}>
           {s.watched ? <Check size={18} color={colors.chart4} /> : <Eye size={18} color={colors.foreground} />}
           <ThemedText>{s.watched ? "Remove from history" : "Mark as watched"}</ThemedText>
@@ -101,6 +124,14 @@ export function TrackerMenu({
         <ActionSheetItem onPress={() => toggle(WATCHLIST, s.watchlist)}>
           <Bookmark size={18} color={s.watchlist ? colors.primary : colors.foreground} />
           <ThemedText>{s.watchlist ? "Remove from watchlist" : "Add to watchlist"}</ThemedText>
+        </ActionSheetItem>
+        <ActionSheetItem onPress={() => toggle(DISLIKED_TRAILER, s.dislikedTrailer)}>
+          <ThumbsDown
+            size={18}
+            color={s.dislikedTrailer ? colors.destructive : colors.foreground}
+            fill={s.dislikedTrailer ? colors.destructive : "transparent"}
+          />
+          <ThemedText>{s.dislikedTrailer ? "Remove from didn't like the trailer" : "Didn't like the trailer"}</ThemedText>
         </ActionSheetItem>
 
         <View style={styles.separator} />
@@ -170,6 +201,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: radius.full,
   },
+  sheetTitle: {
+    paddingHorizontal: spacing[5],
+    paddingBottom: spacing[3],
+    marginBottom: spacing[1],
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  sheetTitleText: { fontFamily: fonts.sansBold, fontSize: 18 },
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: spacing[2] },
   sectionLabel: { paddingHorizontal: spacing[5], paddingBottom: spacing[1] },
 });

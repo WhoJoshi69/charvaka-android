@@ -4,7 +4,7 @@ import { ActivityIndicator, FlatList, Linking, Pressable, ScrollView, StyleSheet
 import { Image } from "expo-image";
 import { useMemo } from "react";
 import { format, parseISO } from "date-fns";
-import { CheckCheck, ExternalLink, List as ListIcon, Plus } from "lucide-react-native";
+import { CheckCheck, ExternalLink, List as ListIcon, ThumbsDown, Plus } from "lucide-react-native";
 
 import { MediaCard } from "@/components/media-card";
 import { CastRow, DetailActionBar, DetailHero, FactPanel, StatusPills } from "@/components/detail-parts";
@@ -14,7 +14,7 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { ThemedText } from "@/components/ui/themed-text";
 import { colors, fonts, spacing, radius } from "@/constants/theme";
 import { getTv, IMG, pickLogo, runtimeLabel } from "@/lib/tmdb";
-import { WATCHED, WATCHLIST, rowFromItem, useTracker, useTrackerActions } from "@/lib/tracker";
+import { DISLIKED_TRAILER, WATCHED, WATCHLIST, rowFromItem, useTracker, useTrackerActions } from "@/lib/tracker";
 
 export default function TvPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -94,6 +94,8 @@ export default function TvPage() {
             inLists={s.lists.length > 0}
             onToggleWatched={() => toggle(WATCHED, s.watched)}
             onToggleWatchlist={() => toggle(WATCHLIST, s.watchlist)}
+            dislikedTrailer={s.dislikedTrailer}
+            onToggleDislikedTrailer={() => toggle(DISLIKED_TRAILER, s.dislikedTrailer)}
             renderListTrigger={(button) => (
               <TrackerMenu tmdbId={show.id} mediaType="show" makeRow={makeRow} trigger={button} />
             )}
@@ -106,7 +108,10 @@ export default function TvPage() {
               ...(totalEpisodes
                 ? [{ icon: <CheckCheck size={14} color={colors.mutedForeground} />, label: `${watchedEpisodes.size}/${totalEpisodes} episodes` }]
                 : []),
-              ...s.lists.map((l) => ({ icon: <ListIcon size={13} color={colors.mutedForeground} />, label: l })),
+              ...(s.dislikedTrailer
+                ? [{ icon: <ThumbsDown size={13} color={colors.destructive} />, label: "Didn't like the trailer" }]
+                : []),
+              ...s.lists.map((l) => ({ icon: <ListIcon size={13} color={colors.mutedForeground} />, label: l.charAt(0).toUpperCase() + l.slice(1) })),
             ]}
           />
         }

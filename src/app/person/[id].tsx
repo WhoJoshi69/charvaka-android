@@ -50,10 +50,16 @@ function FilmographyCard({ item, roleLabel, index }: { item: PersonCreditItem; r
   const s = status(item.id, kind === "movie" ? "movie" : "show");
   const riseStyle = useRiseIn(index);
   const width = 110;
+  const [menuOpen, setMenuOpen] = useState(false);
 
   return (
     <Animated.View style={[{ width }, riseStyle]}>
-      <Pressable onPress={() => router.push(kind === "movie" ? `/movie/${item.id}` : `/tv/${item.id}`)}>
+      <Pressable
+        onPress={() => router.push(kind === "movie" ? `/movie/${item.id}` : `/tv/${item.id}`)}
+        onLongPress={() => setMenuOpen(true)}
+        delayLongPress={350}
+        style={({ pressed }) => pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] }}
+      >
         <View style={[styles.filmPoster, { width, height: width * 1.5 }]}>
           {poster ? (
             <Image source={{ uri: poster }} style={{ width: "100%", height: "100%" }} contentFit="cover" />
@@ -77,6 +83,9 @@ function FilmographyCard({ item, roleLabel, index }: { item: PersonCreditItem; r
             tmdbId={item.id}
             mediaType={kind === "movie" ? "movie" : "show"}
             makeRow={(list) => rowFromItem(item, kind, list)}
+            title={titleOf(item)}
+            open={menuOpen}
+            onOpenChange={setMenuOpen}
             trigger={
               <View style={styles.filmMenuTrigger}>
                 <MoreVertical size={13} color={colors.foreground} />

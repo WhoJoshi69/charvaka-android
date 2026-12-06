@@ -1,13 +1,16 @@
+import { useState } from "react";
 import { useRouter } from "expo-router";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { format, isToday, isTomorrow, parseISO } from "date-fns";
 
 import { Shimmer } from "@/components/shimmer";
+import { TrackerMenu } from "@/components/tracker-menu";
 import { SectionHeader } from "@/components/ui/section-header";
 import { ThemedText } from "@/components/ui/themed-text";
 import { colors, fonts, radius, spacing } from "@/constants/theme";
 import { IMG, dateOf, kindOf, titleOf, type MediaKind, type TmdbItem } from "@/lib/tmdb";
+import { rowFromItem } from "@/lib/tracker";
 
 const CARD_WIDTH = 236;
 
@@ -40,9 +43,23 @@ export function BackdropCard({
   const router = useRouter();
   const kind = kindProp ?? kindOf(item);
   const still = IMG(item.backdrop_path, "w780") ?? IMG(item.poster_path, "w500");
+  const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <Pressable style={{ width }} onPress={() => router.push(kind === "movie" ? `/movie/${item.id}` : `/tv/${item.id}`)}>
+    <Pressable
+      style={({ pressed }) => [{ width }, pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }]}
+      onPress={() => router.push(kind === "movie" ? `/movie/${item.id}` : `/tv/${item.id}`)}
+      onLongPress={() => setMenuOpen(true)}
+      delayLongPress={350}
+    >
+      <TrackerMenu
+        tmdbId={item.id}
+        mediaType={kind === "movie" ? "movie" : "show"}
+        makeRow={(list) => rowFromItem(item, kind, list)}
+        title={titleOf(item)}
+        open={menuOpen}
+        onOpenChange={setMenuOpen}
+      />
       <View style={[styles.still, { width, height: width * 0.5625 }]}>
         {still ? <Image source={{ uri: still }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /> : null}
         {badge ? (

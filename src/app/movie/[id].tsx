@@ -9,6 +9,7 @@ import { useRouter } from "expo-router";
 
 import { MediaCard } from "@/components/media-card";
 import { ProductionRow } from "@/components/studio-logo";
+import { AiPicksButton } from "@/components/ai-picks-button";
 import { CastRow, DetailActionBar, DetailHero, FactPanel, StatusPills } from "@/components/detail-parts";
 import { TrackerMenu } from "@/components/tracker-menu";
 import { SectionHeader } from "@/components/ui/section-header";
@@ -166,9 +167,11 @@ export default function MoviePage() {
       <CastRow cast={movie.credits?.cast ?? []} onSeeAll={() => router.push(`/credits/movie/${movie.id}`)} />
       <ProductionRow companies={movie.production_companies} />
 
+      <View style={{ paddingTop: spacing[6] }}>
+        <SectionHeader title="More like this" size="md" right={<AiPicksButton item={movie} kind="movie" />} />
+      </View>
       {movie.recommendations?.results?.length ? (
-        <View style={{ paddingTop: spacing[6] }}>
-          <SectionHeader title="More like this" size="md" />
+        <View>
           <FlatList
             horizontal
             showsHorizontalScrollIndicator={false}

@@ -8,6 +8,7 @@ import { CheckCheck, ExternalLink, List as ListIcon, ThumbsDown, Plus } from "lu
 
 import { MediaCard } from "@/components/media-card";
 import { ProductionRow } from "@/components/studio-logo";
+import { AiPicksButton } from "@/components/ai-picks-button";
 import { CastRow, DetailActionBar, DetailHero, FactPanel, StatusPills } from "@/components/detail-parts";
 import { TrackerMenu } from "@/components/tracker-menu";
 import { CircleButton } from "@/components/ui/circle-button";
@@ -192,9 +193,11 @@ export default function TvPage() {
       <CastRow cast={cast} onSeeAll={() => router.push(`/credits/tv/${show.id}`)} />
       <ProductionRow networks={show.networks} companies={show.production_companies} />
 
+      <View style={{ paddingTop: spacing[6] }}>
+        <SectionHeader title="More like this" size="md" right={<AiPicksButton item={show} kind="tv" />} />
+      </View>
       {show.recommendations?.results?.length ? (
-        <View style={{ paddingTop: spacing[6] }}>
-          <SectionHeader title="More like this" size="md" />
+        <View>
           <FlatList
             horizontal
             showsHorizontalScrollIndicator={false}

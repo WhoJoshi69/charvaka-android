@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { ActivityIndicator, FlatList, StyleSheet, useWindowDimensions, View, type TextInput } from "react-native";
 
 type TextInputRef = React.ComponentRef<typeof TextInput>;
 import { SafeAreaView } from "react-native-safe-area-context";
-import { SearchX, Search as SearchIcon } from "lucide-react-native";
+import { CalendarDays, ChevronRight, Clapperboard, Building2, SearchX, Search as SearchIcon, Sparkles } from "lucide-react-native";
 
 import { MediaCard, MediaCardSkeleton, PersonCard } from "@/components/media-card";
 import { Input } from "@/components/ui/input";
+import { PressableScale } from "@/components/ui/pressable-scale";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { ThemedText } from "@/components/ui/themed-text";
-import { colors, fonts, spacing, TAB_BAR_CLEARANCE } from "@/constants/theme";
+import { colors, fonts, radius, spacing, TAB_BAR_CLEARANCE } from "@/constants/theme";
 import { searchPage, type SearchScope } from "@/lib/tmdb";
 
 
@@ -143,11 +144,62 @@ export default function SearchScreen() {
                   No matches for "{term}".
                 </ThemedText>
               </View>
-            ) : undefined
+            ) : q.trim() ? undefined : (
+              <DiscoverLinks />
+            )
           }
         />
       )}
     </SafeAreaView>
+  );
+}
+
+const DISCOVER = [
+  { href: "/franchises", label: "Franchises", hint: "Sagas and cinematic universes", Icon: Clapperboard },
+  { href: "/studios", label: "Studios & networks", hint: "Everything from one studio", Icon: Building2 },
+  { href: "/releases", label: "Releases", hint: "What's out each day", Icon: CalendarDays },
+] as const;
+
+/** Shown while the search box is empty: AI picks plus the browse pages. */
+function DiscoverLinks() {
+  const router = useRouter();
+  return (
+    <View style={{ paddingHorizontal: spacing[4], gap: spacing[3] }}>
+      <PressableScale scaleTo={0.98} onPress={() => router.push("/ai")} style={styles.aiCard}>
+        <View style={styles.aiIcon}>
+          <Sparkles size={22} color={colors.primary} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <ThemedText style={{ fontSize: 17, fontFamily: fonts.sansBold }}>Charvaka AI</ThemedText>
+          <ThemedText variant="muted" style={{ fontSize: 13, marginTop: 2 }}>
+            Search by theme, mood or trope, or find titles like one you love
+          </ThemedText>
+        </View>
+        <ChevronRight size={20} color={colors.mutedForeground} />
+      </PressableScale>
+      <ThemedText variant="eyebrow" style={{ marginTop: spacing[3], marginLeft: spacing[1] }}>
+        Browse
+      </ThemedText>
+      <View style={styles.browseList}>
+        {DISCOVER.map(({ href, label, hint, Icon }, i) => (
+          <PressableScale
+            key={href}
+            scaleTo={0.98}
+            onPress={() => router.push(href)}
+            style={[styles.browseRow, i > 0 && styles.browseBorder]}
+          >
+            <Icon size={20} color={colors.foreground} />
+            <View style={{ flex: 1 }}>
+              <ThemedText style={{ fontSize: 15, fontFamily: fonts.sansMedium }}>{label}</ThemedText>
+              <ThemedText variant="muted" style={{ fontSize: 13 }}>
+                {hint}
+              </ThemedText>
+            </View>
+            <ChevronRight size={18} color={colors.mutedForeground} />
+          </PressableScale>
+        ))}
+      </View>
+    </View>
   );
 }
 
@@ -158,4 +210,25 @@ const styles = StyleSheet.create({
   inputIcon: { position: "absolute", left: spacing[5], zIndex: 1 },
   input: { paddingLeft: spacing[12], height: 52, fontSize: 16 },
   empty: { alignItems: "center", paddingVertical: spacing[16] },
+  aiCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing[3],
+    padding: spacing[4],
+    borderRadius: radius.xl,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: "rgba(251,138,44,0.35)",
+  },
+  aiIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.full,
+    backgroundColor: "rgba(251,138,44,0.15)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  browseList: { borderRadius: radius.xl, backgroundColor: colors.surface, overflow: "hidden" },
+  browseRow: { flexDirection: "row", alignItems: "center", gap: spacing[3], paddingHorizontal: spacing[4], paddingVertical: spacing[3] },
+  browseBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
 });

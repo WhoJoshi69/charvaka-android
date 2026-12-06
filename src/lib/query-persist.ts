@@ -33,6 +33,8 @@ const PERSISTED_ROOTS = new Set([
   "franchises",
   "firstshowing",
   "trailer-match",
+  "ai",
+  "ai-slug",
 ]);
 
 // Heavy parts of a title's detail payload. Library cards only need poster/title/rating/dates,

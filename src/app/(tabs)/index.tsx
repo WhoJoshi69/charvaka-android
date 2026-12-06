@@ -13,7 +13,8 @@ import { CircleButton } from "@/components/ui/circle-button";
 import { SectionHeader } from "@/components/ui/section-header";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { colors, spacing, TAB_BAR_CLEARANCE } from "@/constants/theme";
-import { feeds } from "@/lib/tmdb";
+import { isReleased, useForYou } from "@/lib/for-you";
+import { dateOf, feeds } from "@/lib/tmdb";
 import { WATCHLIST, useTracker } from "@/lib/tracker";
 
 const POSTER_WIDTH = 120;
@@ -59,6 +60,7 @@ function MoviesHome() {
   return (
     <>
       <WatchlistRow mode="movies" />
+      <ForYouRow mode="movies" />
       <MediaRow title="Trending" items={trending.data?.results} isLoading={trending.isLoading} />
       <BackdropRow
         title="Coming soon"
@@ -85,6 +87,7 @@ function TvHome() {
   return (
     <>
       <WatchlistRow mode="tv" />
+      <ForYouRow mode="tv" />
       <BackdropRow
         title="Airing today"
         kind="tv"
@@ -98,6 +101,31 @@ function TvHome() {
       <MediaRow title="Top rated" kind="tv" items={top.data?.results} isLoading={top.isLoading} />
       <FeaturedStudiosRow kind="network" onSeeAll={() => router.push("/studios")} />
     </>
+  );
+}
+
+/** New titles from favourite people, newest released first; links to the full For you page. */
+function ForYouRow({ mode }: { mode: "movies" | "tv" }) {
+  const router = useRouter();
+  const { items, hasFavourites, isLoading } = useForYou();
+  const kind = mode === "movies" ? "movie" : "tv";
+  const mine = useMemo(
+    () =>
+      items
+        .filter((i) => i.kind === kind && isReleased(i))
+        .sort((a, b) => dateOf(b).localeCompare(dateOf(a)))
+        .slice(0, 20),
+    [items, kind],
+  );
+  if (!hasFavourites || (!isLoading && !mine.length)) return null;
+  return (
+    <MediaRow
+      title="For you"
+      kind={kind}
+      items={mine}
+      isLoading={isLoading}
+      onSeeAll={() => router.push("/for-you")}
+    />
   );
 }
 

@@ -21,11 +21,14 @@ export function MediaCard({
   kind: kindProp,
   index = 0,
   width = CARD_WIDTH,
+  subtitle,
 }: {
   item: TmdbItem;
   kind?: MediaKind;
   index?: number;
   width?: number;
+  /** Replaces the default "year • type" line, e.g. with who the title is from. */
+  subtitle?: string;
 }) {
   const router = useRouter();
   const kind = kindProp ?? kindOf(item);
@@ -80,7 +83,7 @@ export function MediaCard({
             {titleOf(item)}
           </ThemedText>
           <ThemedText variant="muted" numberOfLines={1} style={styles.sub}>
-            {year ?? "TBA"} • {kind === "movie" ? "Movie" : "TV"}
+            {subtitle ?? `${year ?? "TBA"} • ${kind === "movie" ? "Movie" : "TV"}`}
           </ThemedText>
         </View>
       </PressableScale>

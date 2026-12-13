@@ -1,20 +1,19 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { Search as SearchIcon, SearchX } from "lucide-react-native";
 
 import { Shimmer } from "@/components/shimmer";
 import { StudioCard, useFeaturedStudioLogos } from "@/components/studio-logo";
 import { Input } from "@/components/ui/input";
 import { ThemedText } from "@/components/ui/themed-text";
+import { useGrid } from "@/hooks/use-layout";
 import { colors, fonts, radius, spacing } from "@/constants/theme";
 import { FEATURED_STUDIOS, searchCompanies } from "@/lib/tmdb";
 
-const COLUMNS = 2;
 const GAP = spacing[3];
 
 export default function StudiosPage() {
-  const { width } = useWindowDimensions();
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
   useEffect(() => {
@@ -22,7 +21,7 @@ export default function StudiosPage() {
     return () => clearTimeout(t);
   }, [q]);
 
-  const cardWidth = (width - spacing[4] * 2 - GAP * (COLUMNS - 1)) / COLUMNS;
+  const { itemWidth: cardWidth } = useGrid({ minItemWidth: 160, gap: GAP, minColumns: 2 });
   const featured = useFeaturedStudioLogos();
   const search = useQuery({
     queryKey: ["studios-search", term],

@@ -6,7 +6,6 @@
 // (13k+ tracker rows) and Android's AsyncStorage can't hold a single value that large.
 import Storage from "expo-sqlite/kv-store";
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
-import type { PersistedClient } from "@tanstack/react-query-persist-client";
 import type { Query } from "@tanstack/react-query";
 
 /** Bump when the shape of cached data changes, to discard caches written by older builds. */
@@ -23,7 +22,7 @@ const PERSISTED_ROOTS = new Set([
   "favorite-actors",
   "trailers",
   "feed",
-  "detail",
+  "card",
   "youtube-subscriptions",
   "youtube-watched-videos-all",
   "youtube-subscription-feed-v3",
@@ -37,41 +36,13 @@ const PERSISTED_ROOTS = new Set([
   "letterboxd-popular",
 ]);
 
-// Heavy parts of a title's detail payload. Library cards only need poster/title/rating/dates,
-// and the detail page refetches on open, so these are dropped from the saved copy.
-const HEAVY_DETAIL_FIELDS = [
-  "credits",
-  "aggregate_credits",
-  "recommendations",
-  "images",
-  "videos",
-  "watch/providers",
-  "production_companies",
-] as const;
-
-function slimDetail(data: unknown) {
-  if (!data || typeof data !== "object") return data;
-  const copy: Record<string, unknown> = { ...(data as Record<string, unknown>) };
-  for (const field of HEAVY_DETAIL_FIELDS) delete copy[field];
-  return copy;
-}
-
 export const persistOptions = {
   persister: createAsyncStoragePersister({
     storage: Storage,
     key: "charvaka-query-cache",
-    // Serialising a few MB on every change would stall the JS thread; batch writes instead.
-    throttleTime: 3000,
-    serialize: (client: PersistedClient) =>
-      JSON.stringify({
-        ...client,
-        clientState: {
-          ...client.clientState,
-          queries: client.clientState.queries.map((q) =>
-            q.queryKey[0] === "detail" ? { ...q, state: { ...q.state, data: slimDetail(q.state.data) } } : q,
-          ),
-        },
-      }),
+    // Serialising a few MB on every change would stall the JS thread (badly while a long list
+    // loads hundreds of cards), so batch writes well apart.
+    throttleTime: 15000,
   }),
   maxAge: CACHE_MAX_AGE,
   buster: CACHE_BUSTER,

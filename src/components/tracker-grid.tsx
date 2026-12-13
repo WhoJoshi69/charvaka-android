@@ -1,24 +1,26 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { Check, ChevronDown, RotateCcw, Trash2 } from "lucide-react-native";
 
 import { MediaCard, MediaCardSkeleton } from "@/components/media-card";
 import { ActionSheet, ActionSheetItem } from "@/components/ui/action-sheet";
 import { Button } from "@/components/ui/button";
 import { ThemedText } from "@/components/ui/themed-text";
+import { POSTER_MIN_WIDTH, useGrid } from "@/hooks/use-layout";
 import { colors, radius, spacing, TAB_BAR_CLEARANCE } from "@/constants/theme";
-import { getMovie, getTv, type TmdbItem } from "@/lib/tmdb";
+import { getCardItem, type TmdbItem } from "@/lib/tmdb";
 import { haptics } from "@/lib/haptics";
 import { useTrackerActions, type TrackerRow } from "@/lib/tracker";
 
-function useRowItem(row: TrackerRow) {
-  const isMovie = row.mediaType === "movie";
+export function useRowItem(row: TrackerRow) {
+  const kind = row.mediaType === "movie" ? "movie" : "tv";
   const id = row.mediaType === "episode" ? (row.tmdbShowId ?? row.tmdbId) : row.tmdbId;
+  // A slim card payload, not the full detail page: long lists fetch hundreds of these.
   return useQuery({
-    queryKey: ["detail", isMovie ? "movie" : "tv", id],
-    queryFn: () => (isMovie ? getMovie(id) : getTv(id)),
+    queryKey: ["card", kind, id],
+    queryFn: () => getCardItem(kind, id),
     staleTime: Infinity,
     retry: 1,
   });
@@ -118,22 +120,23 @@ export function TrackerGrid({
   rows,
   listName,
   empty,
+  header,
 }: {
   rows: TrackerRow[];
   listName: string;
   empty?: string;
+  /** Scrolls with the grid. The grid must be the page's only scroller: inside a ScrollView it
+   *  can't virtualise, and every poster in the list would load at once. */
+  header?: React.ReactElement;
 }) {
   const router = useRouter();
-  const { width: windowWidth } = useWindowDimensions();
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [releaseFilter, setReleaseFilter] = useState<(typeof RELEASE_OPTIONS)[number]["value"]>("all");
   const [sort, setSort] = useState<SortValue>("added-desc");
   const [sortSheetOpen, setSortSheetOpen] = useState(false);
   const [releaseSheetOpen, setReleaseSheetOpen] = useState(false);
 
-  const numColumns = windowWidth >= 700 ? 5 : 3;
-  const gap = spacing[3];
-  const cardWidth = (windowWidth - spacing[4] * 2 - gap * (numColumns - 1)) / numColumns;
+  const { columns: numColumns, itemWidth: cardWidth, gap } = useGrid({ minItemWidth: POSTER_MIN_WIDTH, minColumns: 3 });
 
   const filteredRows = useMemo(() => {
     if (releaseFilter === "released") return rows.filter((row) => isReleased(row));
@@ -189,13 +192,16 @@ export function TrackerGrid({
 
   if (!rows.length)
     return (
-      <View style={styles.emptyPanel}>
-        <ThemedText variant="muted" style={{ textAlign: "center" }}>
-          {empty ?? "Nothing here yet."}
-        </ThemedText>
-        <Button variant="secondary" rounded onPress={() => router.push("/")}>
-          Discover something to add
-        </Button>
+      <View style={{ flex: 1 }}>
+        {header}
+        <View style={styles.emptyPanel}>
+          <ThemedText variant="muted" style={{ textAlign: "center" }}>
+            {empty ?? "Nothing here yet."}
+          </ThemedText>
+          <Button variant="secondary" rounded onPress={() => router.push("/")}>
+            Discover something to add
+          </Button>
+        </View>
       </View>
     );
 
@@ -203,62 +209,74 @@ export function TrackerGrid({
   const currentSortLabel = SORT_OPTIONS.find((o) => o.value === sort)?.label;
   const currentReleaseLabel = RELEASE_OPTIONS.find((o) => o.value === releaseFilter)?.label;
 
-  return (
-    <View>
-      <View style={styles.toolbar}>
-        <Pressable
-          style={[styles.filterChip, releaseFilter !== "all" && styles.filterChipActive]}
-          onPress={() => setReleaseSheetOpen(true)}
-        >
-          <ThemedText style={[styles.filterChipText, releaseFilter !== "all" && styles.filterChipTextActive]}>
-            {currentReleaseLabel}
-          </ThemedText>
-          <ChevronDown size={14} color={releaseFilter !== "all" ? colors.primaryMutedForeground : colors.mutedForeground} />
-        </Pressable>
-        <Pressable
-          style={[styles.filterChip, sort !== "added-desc" && styles.filterChipActive]}
-          onPress={() => setSortSheetOpen(true)}
-        >
-          <ThemedText
-            style={[styles.filterChipText, sort !== "added-desc" && styles.filterChipTextActive, { flexShrink: 1 }]}
-            numberOfLines={1}
-          >
-            {currentSortLabel}
-          </ThemedText>
-          <ChevronDown size={14} color={sort !== "added-desc" ? colors.primaryMutedForeground : colors.mutedForeground} />
-        </Pressable>
-        {filtersActive ? (
-          <Pressable style={styles.resetChip} onPress={resetFilters} hitSlop={6} accessibilityLabel="Reset filters">
-            <RotateCcw size={14} color={colors.primary} />
-            <ThemedText style={styles.resetText}>Reset</ThemedText>
-          </Pressable>
-        ) : null}
-        <ThemedText variant="muted" style={styles.counter}>
-          {sortedRows.length} of {rows.length}
+  const toolbar = (
+    <View style={styles.toolbar}>
+      <Pressable
+        style={[styles.filterChip, releaseFilter !== "all" && styles.filterChipActive]}
+        onPress={() => setReleaseSheetOpen(true)}
+      >
+        <ThemedText style={[styles.filterChipText, releaseFilter !== "all" && styles.filterChipTextActive]}>
+          {currentReleaseLabel}
         </ThemedText>
-      </View>
+        <ChevronDown size={14} color={releaseFilter !== "all" ? colors.primaryMutedForeground : colors.mutedForeground} />
+      </Pressable>
+      <Pressable
+        style={[styles.filterChip, sort !== "added-desc" && styles.filterChipActive]}
+        onPress={() => setSortSheetOpen(true)}
+      >
+        <ThemedText
+          style={[styles.filterChipText, sort !== "added-desc" && styles.filterChipTextActive, { flexShrink: 1 }]}
+          numberOfLines={1}
+        >
+          {currentSortLabel}
+        </ThemedText>
+        <ChevronDown size={14} color={sort !== "added-desc" ? colors.primaryMutedForeground : colors.mutedForeground} />
+      </Pressable>
+      {filtersActive ? (
+        <Pressable style={styles.resetChip} onPress={resetFilters} hitSlop={6} accessibilityLabel="Reset filters">
+          <RotateCcw size={14} color={colors.primary} />
+          <ThemedText style={styles.resetText}>Reset</ThemedText>
+        </Pressable>
+      ) : null}
+      <ThemedText variant="muted" style={styles.counter}>
+        {sortedRows.length} of {rows.length}
+      </ThemedText>
+    </View>
+  );
 
-      {sortedRows.length === 0 ? (
-        <View style={styles.emptyPanel}>
-          <ThemedText variant="muted">No titles match these filters.</ThemedText>
-          <Button variant="secondary" rounded onPress={resetFilters}>
-            Reset filters
-          </Button>
-        </View>
-      ) : (
-        <FlatList
-          data={visibleRows}
-          key={numColumns}
-          numColumns={numColumns}
-          keyExtractor={(row) => `${row.listName}-${row.tmdbId}-${row.mediaType}`}
-          columnWrapperStyle={{ gap, paddingHorizontal: spacing[4] }}
-          ItemSeparatorComponent={() => <View style={{ height: gap }} />}
-          contentContainerStyle={{ paddingBottom: TAB_BAR_CLEARANCE }}
-          onEndReachedThreshold={0.6}
-          onEndReached={() => setVisibleCount((c) => Math.min(c + PAGE_SIZE, sortedRows.length))}
-          renderItem={({ item }) => <TrackerCard row={item} listName={listName} width={cardWidth} />}
-        />
-      )}
+  return (
+    <View style={{ flex: 1 }}>
+      <FlatList
+        data={visibleRows}
+        key={numColumns}
+        numColumns={numColumns}
+        keyExtractor={(row) => `${row.listName}-${row.tmdbId}-${row.mediaType}`}
+        columnWrapperStyle={{ gap, paddingHorizontal: spacing[4] }}
+        ItemSeparatorComponent={() => <View style={{ height: gap }} />}
+        contentContainerStyle={{ paddingBottom: TAB_BAR_CLEARANCE }}
+        ListHeaderComponent={
+          <>
+            {header}
+            {toolbar}
+          </>
+        }
+        ListEmptyComponent={
+          <View style={styles.emptyPanel}>
+            <ThemedText variant="muted">No titles match these filters.</ThemedText>
+            <Button variant="secondary" rounded onPress={resetFilters}>
+              Reset filters
+            </Button>
+          </View>
+        }
+        // Keep only a few screens of cards mounted so long lists don't pile up images in memory.
+        initialNumToRender={numColumns * 4}
+        maxToRenderPerBatch={numColumns * 2}
+        windowSize={5}
+        removeClippedSubviews
+        onEndReachedThreshold={0.6}
+        onEndReached={() => setVisibleCount((c) => Math.min(c + PAGE_SIZE, sortedRows.length))}
+        renderItem={({ item }) => <TrackerCard row={item} listName={listName} width={cardWidth} />}
+      />
 
       <ActionSheet open={releaseSheetOpen} onOpenChange={setReleaseSheetOpen}>
         {RELEASE_OPTIONS.map((o) => (

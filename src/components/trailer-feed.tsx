@@ -11,6 +11,7 @@ import { TrackerMenu } from "@/components/tracker-menu";
 import { CircleButton } from "@/components/ui/circle-button";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import { ThemedText } from "@/components/ui/themed-text";
+import { useGrid } from "@/hooks/use-layout";
 import { colors, fonts, radius, spacing, TAB_BAR_CLEARANCE } from "@/constants/theme";
 import { articleQuery, useTrailerFeed, useTrailerMatch, type FeedTrailer } from "@/lib/firstshowing";
 import { haptics } from "@/lib/haptics";
@@ -137,6 +138,7 @@ export function TrailerFeedList({ header }: { header: React.ReactElement }) {
   const { data, isLoading, isError, refetch, isRefetching, fetchNextPage, hasNextPage, isFetchingNextPage } =
     useTrailerFeed();
 
+  const { columns } = useGrid({ minItemWidth: 340, gap: 0, padding: 0 });
   // Pages can repeat an article when new posts shift the listing; keep the first copy.
   const seen = new Set<string>();
   const trailers = (data?.pages.flatMap((p) => p.trailers) ?? []).filter((t) =>
@@ -146,11 +148,16 @@ export function TrailerFeedList({ header }: { header: React.ReactElement }) {
   return (
     <FlatList
       data={trailers}
+      key={columns}
+      numColumns={columns}
       keyExtractor={(t) => t.url}
       ListHeaderComponent={header}
       contentContainerStyle={{ paddingBottom: TAB_BAR_CLEARANCE }}
-      ItemSeparatorComponent={() => <View style={styles.separator} />}
-      renderItem={({ item }) => <FeedCard trailer={item} />}
+      renderItem={({ item }) => (
+        <View style={{ width: `${100 / columns}%` }}>
+          <FeedCard trailer={item} />
+        </View>
+      )}
       onEndReachedThreshold={1}
       onEndReached={() => {
         if (hasNextPage && !isFetchingNextPage) fetchNextPage();
@@ -187,8 +194,9 @@ export function TrailerFeedList({ header }: { header: React.ReactElement }) {
 }
 
 const styles = StyleSheet.create({
-  card: { paddingHorizontal: spacing[4] },
-  separator: { height: spacing[7] },
+  // Spacing lives on the card (not an ItemSeparatorComponent) so a card that hides itself
+  // after being added to a list collapses to zero height instead of leaving a gap behind.
+  card: { paddingHorizontal: spacing[4], paddingBottom: spacing[7] },
   thumb: {
     width: "100%",
     aspectRatio: 350 / 168,

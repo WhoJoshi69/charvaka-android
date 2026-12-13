@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import { useLocalSearchParams } from "expo-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { ActivityIndicator, FlatList, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 
 import { MediaCard, MediaCardSkeleton } from "@/components/media-card";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { ThemedText } from "@/components/ui/themed-text";
+import { POSTER_MIN_WIDTH, useGrid } from "@/hooks/use-layout";
 import { colors, fonts, radius, spacing } from "@/constants/theme";
 import {
   IMG,
@@ -19,14 +20,13 @@ import {
 } from "@/lib/tmdb";
 import { useVisibleItems } from "@/lib/tracker";
 
-const COLUMNS = 3;
 const GAP = spacing[3];
 
 export default function CompanyPage() {
   const { id, kind: kindParam } = useLocalSearchParams<{ id: string; kind?: string }>();
   const isNetwork = kindParam === "network";
   const companyId = Number(id);
-  const { width } = useWindowDimensions();
+  const { columns: COLUMNS, itemWidth: cardWidth } = useGrid({ minItemWidth: POSTER_MIN_WIDTH, gap: GAP, minColumns: 3 });
   // Networks only make TV; studios get a Movies / TV switch.
   const [media, setMedia] = useState<MediaKind>(isNetwork ? "tv" : "movie");
 
@@ -59,8 +59,6 @@ export default function CompanyPage() {
   }, [titles.data]);
   const results = useVisibleItems(merged, media);
   const total = titles.data?.pages[0]?.total_results;
-
-  const cardWidth = (width - spacing[4] * 2 - GAP * (COLUMNS - 1)) / COLUMNS;
   const logo = IMG(info.data?.logo_path, "w300");
 
   const header = (
@@ -95,7 +93,7 @@ export default function CompanyPage() {
     <FlatList
       style={{ backgroundColor: colors.background }}
       data={titles.isLoading ? [] : results}
-      key={media}
+      key={`${media}-${COLUMNS}`}
       numColumns={COLUMNS}
       keyExtractor={(item) => `${media}-${item.id}`}
       columnWrapperStyle={{ gap: GAP, paddingHorizontal: spacing[4] }}

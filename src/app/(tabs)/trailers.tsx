@@ -9,6 +9,7 @@ import { Shimmer } from "@/components/shimmer";
 import { TrailerFeedList } from "@/components/trailer-feed";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { ThemedText } from "@/components/ui/themed-text";
+import { useGrid } from "@/hooks/use-layout";
 import { colors, fonts, radius, spacing, TAB_BAR_CLEARANCE } from "@/constants/theme";
 import { useTrailerActions, useTrailerRows, type TrailerRow } from "@/lib/trailers";
 
@@ -60,6 +61,7 @@ export default function TrailersScreen() {
   const { data, isLoading } = useTrailerRows();
   const rows = data ?? [];
   const [tab, setTab] = useState<"latest" | "saved">("latest");
+  const { columns, itemWidth } = useGrid({ minItemWidth: 220, gap: spacing[4], minColumns: 2 });
 
   const header = (
     <View style={styles.header}>
@@ -104,7 +106,8 @@ export default function TrailersScreen() {
       ) : (
         <FlatList
           data={rows}
-          numColumns={2}
+          key={columns}
+          numColumns={columns}
           keyExtractor={(t) => t.id}
           columnWrapperStyle={{ gap: spacing[4], paddingHorizontal: spacing[4] }}
           ItemSeparatorComponent={() => <View style={{ height: spacing[4] }} />}
@@ -114,7 +117,11 @@ export default function TrailersScreen() {
               <ThemedText variant="muted">No trailers saved yet.</ThemedText>
             </View>
           }
-          renderItem={({ item }) => <TrailerCard trailer={item} />}
+          renderItem={({ item }) => (
+            <View style={{ width: itemWidth }}>
+              <TrailerCard trailer={item} />
+            </View>
+          )}
         />
       )}
     </SafeAreaView>
@@ -124,7 +131,7 @@ export default function TrailersScreen() {
 const styles = StyleSheet.create({
   header: { paddingHorizontal: spacing[4], paddingTop: spacing[3], paddingBottom: spacing[4] },
   title: { fontFamily: fonts.sansBold, fontSize: 30 },
-  card: { flex: 1 },
+  card: { width: "100%" },
   thumbWrap: {
     aspectRatio: 16 / 9,
     borderRadius: radius.xl,

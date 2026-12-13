@@ -6,6 +6,7 @@ import { CheckCheck, GalleryVerticalEnd, ListChecks, X } from "lucide-react-nati
 import { Shimmer } from "@/components/shimmer";
 import { Button } from "@/components/ui/button";
 import { ThemedText } from "@/components/ui/themed-text";
+import { useGrid } from "@/hooks/use-layout";
 import { colors, fonts, radius, spacing, TAB_BAR_CLEARANCE } from "@/constants/theme";
 import { haptics } from "@/lib/haptics";
 import { toast } from "@/lib/toast";
@@ -111,10 +112,15 @@ export function VideoFeed({
     </View>
   );
 
+  // One video per row on phones; two or three side by side on tablets and in landscape.
+  const { columns } = useGrid({ minItemWidth: 340, gap: 0, padding: 0 });
+
   return (
     <View style={{ flex: 1 }}>
       <FlatList
         data={isLoading ? [] : videos}
+        key={columns}
+        numColumns={columns}
         keyExtractor={(v) => v.id}
         ListHeaderComponent={
           <>
@@ -132,6 +138,7 @@ export function VideoFeed({
           ) : undefined
         }
         renderItem={({ item }) => (
+          <View style={{ width: `${100 / columns}%` }}>
           <VideoCard
             video={item}
             showChannel={showChannel}
@@ -144,6 +151,7 @@ export function VideoFeed({
             }}
             onMarkWatched={() => mark([item])}
           />
+          </View>
         )}
         ListEmptyComponent={
           isLoading ? (

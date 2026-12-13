@@ -34,7 +34,8 @@ export function MediaCard({
   const kind = kindProp ?? kindOf(item);
   const { status } = useTracker();
   const s = status(item.id, kind === "movie" ? "movie" : "show");
-  const poster = IMG(item.poster_path, "w500");
+  // w342 is already sharper than a grid card needs; w500 only for the large ones.
+  const poster = IMG(item.poster_path, width > 180 ? "w500" : "w342");
   const year = yearOf(item);
   const riseStyle = useRiseIn(index);
   const [menuOpen, setMenuOpen] = useState(false);

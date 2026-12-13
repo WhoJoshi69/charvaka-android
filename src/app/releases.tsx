@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { FlatList, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { addDays, differenceInCalendarDays, format, isToday, parseISO } from "date-fns";
 import { CalendarX } from "lucide-react-native";
 
 import { MediaCard, MediaCardSkeleton } from "@/components/media-card";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { ThemedText } from "@/components/ui/themed-text";
+import { POSTER_MIN_WIDTH, useGrid } from "@/hooks/use-layout";
 import { colors, fonts, radius, spacing } from "@/constants/theme";
 import { haptics } from "@/lib/haptics";
 import { languageName, releasesOnDate, type MediaKind, type ReleaseRegion, type TmdbItem } from "@/lib/tmdb";
@@ -19,7 +20,6 @@ const DAYS_BACK = 14;
 const DAYS_AHEAD = 60;
 const PILL_WIDTH = 56;
 const PILL_GAP = spacing[2];
-const COLUMNS = 3;
 const GAP = spacing[3];
 
 const SOURCES: { kind: MediaKind; region: ReleaseRegion }[] = [
@@ -50,7 +50,7 @@ function DayPill({ date, active, onPress }: { date: Date; active: boolean; onPre
 }
 
 export default function ReleasesPage() {
-  const { width } = useWindowDimensions();
+  const { itemWidth: cardWidth } = useGrid({ minItemWidth: POSTER_MIN_WIDTH, gap: GAP, minColumns: 3 });
   const qc = useQueryClient();
   const [date, setDate] = useState(() => toKey(new Date()));
   const [kind, setKind] = useState<"all" | MediaKind>("all");
@@ -112,8 +112,6 @@ export default function ReleasesPage() {
       (a, b) => b[1].length - a[1].length || languageName(a[0]).localeCompare(languageName(b[0])),
     );
   }, [filtered]);
-
-  const cardWidth = (width - spacing[4] * 2 - GAP * (COLUMNS - 1)) / COLUMNS;
   const selected = parseISO(date);
   const pick = (d: Date) => {
     const key = toKey(d);

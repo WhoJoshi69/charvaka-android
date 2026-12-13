@@ -1,21 +1,20 @@
 import { useMemo } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { ActivityIndicator, FlatList, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
 
 import { CharvakaMark } from "@/components/charvaka-mark";
 import { MediaCard, MediaCardSkeleton } from "@/components/media-card";
 import { ThemedText } from "@/components/ui/themed-text";
+import { POSTER_MIN_WIDTH, useGrid } from "@/hooks/use-layout";
 import { colors, fonts, spacing } from "@/constants/theme";
 import { getSimilarPage, getTagPage, type AiItem } from "@/lib/bestsimilar";
 import { useVisibleItems } from "@/lib/tracker";
 
-const COLUMNS = 3;
 const GAP = spacing[3];
 
 /** Infinite grid of AI picks: either a theme ("tag") or titles similar to one title. */
 export function AiGrid({ mode, slug, title }: { mode: "tag" | "similar"; slug: string; title?: string }) {
-  const { width } = useWindowDimensions();
-  const cardWidth = (width - spacing[4] * 2 - GAP * (COLUMNS - 1)) / COLUMNS;
+  const { columns: COLUMNS, itemWidth: cardWidth } = useGrid({ minItemWidth: POSTER_MIN_WIDTH, gap: GAP, minColumns: 3 });
 
   const q = useInfiniteQuery({
     queryKey: ["ai", mode, slug],
@@ -46,6 +45,7 @@ export function AiGrid({ mode, slug, title }: { mode: "tag" | "similar"; slug: s
     <FlatList
       style={{ backgroundColor: colors.background }}
       data={q.isLoading ? [] : items}
+      key={COLUMNS}
       numColumns={COLUMNS}
       keyExtractor={(r) => `${r.kind}-${r.id}`}
       columnWrapperStyle={{ gap: GAP, paddingHorizontal: spacing[4] }}

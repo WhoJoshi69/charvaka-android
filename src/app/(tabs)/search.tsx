@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { ActivityIndicator, FlatList, StyleSheet, useWindowDimensions, View, type TextInput } from "react-native";
+import { ActivityIndicator, FlatList, StyleSheet, View, type TextInput } from "react-native";
 
 type TextInputRef = React.ComponentRef<typeof TextInput>;
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -13,11 +13,11 @@ import { Input } from "@/components/ui/input";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { ThemedText } from "@/components/ui/themed-text";
+import { POSTER_MIN_WIDTH, useGrid } from "@/hooks/use-layout";
 import { colors, fonts, radius, spacing, TAB_BAR_CLEARANCE } from "@/constants/theme";
 import { searchPage, type SearchScope } from "@/lib/tmdb";
 
 
-const COLUMNS = 3;
 const GAP = spacing[3];
 
 export default function SearchScreen() {
@@ -39,8 +39,7 @@ export default function SearchScreen() {
       return () => clearTimeout(t);
     }, [q]),
   );
-  const { width } = useWindowDimensions();
-  const CARD_WIDTH = (width - spacing[4] * 2 - GAP * (COLUMNS - 1)) / COLUMNS;
+  const { columns: COLUMNS, itemWidth: CARD_WIDTH } = useGrid({ minItemWidth: POSTER_MIN_WIDTH, gap: GAP, minColumns: 3 });
   const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ["search", scope, term],
     queryFn: ({ pageParam }) => searchPage(scope, term, pageParam),
@@ -105,7 +104,8 @@ export default function SearchScreen() {
       {searching ? (
         <FlatList
           data={Array.from({ length: 8 })}
-          numColumns={COLUMNS}
+          key={COLUMNS}
+      numColumns={COLUMNS}
           keyExtractor={(_, i) => `s-${i}`}
           columnWrapperStyle={{ gap: GAP, paddingHorizontal: spacing[4] }}
           ItemSeparatorComponent={() => <View style={{ height: spacing[5] }} />}
@@ -114,7 +114,8 @@ export default function SearchScreen() {
       ) : (
         <FlatList
           data={results}
-          numColumns={COLUMNS}
+          key={COLUMNS}
+      numColumns={COLUMNS}
           keyExtractor={(item, i) => `${item.id}-${i}`}
           columnWrapperStyle={{ gap: GAP, paddingHorizontal: spacing[4] }}
           ItemSeparatorComponent={() => <View style={{ height: spacing[5] }} />}

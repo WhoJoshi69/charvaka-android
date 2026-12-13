@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "expo-router";
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Search as SearchIcon, UserCheck, UserPlus } from "lucide-react-native";
@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { SectionHeader } from "@/components/ui/section-header";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { ThemedText } from "@/components/ui/themed-text";
+import { useGrid } from "@/hooks/use-layout";
 import { colors, fonts, radius, spacing, TAB_BAR_CLEARANCE } from "@/constants/theme";
 import { toast } from "@/lib/toast";
 import {
@@ -139,7 +140,6 @@ function SearchResult({ channel }: { channel: YoutubeChannelSuggestion }) {
 
 function ChannelsSection({ header }: { header: React.ReactElement }) {
   const router = useRouter();
-  const { width } = useWindowDimensions();
   const [q, setQ] = useState("");
   const [debounced, setDebounced] = useState("");
   useEffect(() => {
@@ -153,9 +153,7 @@ function ChannelsSection({ header }: { header: React.ReactElement }) {
   const details = useYoutubeChannelDetails(rows.map((r) => r.id));
   const live = useMemo(() => new Map((details.data ?? []).map((d) => [d.id, d])), [details.data]);
 
-  const columns = 3;
-  const gap = spacing[3];
-  const cardWidth = (width - spacing[4] * 2 - gap * (columns - 1)) / columns;
+  const { columns, itemWidth: cardWidth, gap } = useGrid({ minItemWidth: 110, minColumns: 3 });
   const searching = debounced.length >= 2;
 
   const searchBox = (

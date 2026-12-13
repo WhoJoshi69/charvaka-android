@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useRouter } from "expo-router";
-import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,6 +12,7 @@ import { ThemedText } from "@/components/ui/themed-text";
 import { colors, fonts, radius, spacing } from "@/constants/theme";
 import { haptics } from "@/lib/haptics";
 import { IMG } from "@/lib/tmdb";
+import { useLayout } from "@/hooks/use-layout";
 import { useFavoriteActorActions, useFavoriteActors } from "@/lib/favorites";
 
 export function PersonFavoriteButton({
@@ -56,13 +57,13 @@ function TmdbScore({ vote }: { vote?: number | null }) {
   );
 }
 
-function Overview({ tagline, overview }: { tagline?: string | null; overview?: string }) {
+function Overview({ tagline, overview, inline }: { tagline?: string | null; overview?: string; inline?: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const [clamped, setClamped] = useState(false);
   if (!overview && !tagline) return null;
 
   return (
-    <View style={styles.overview}>
+    <View style={inline ? styles.overviewInline : styles.overview}>
       {tagline ? <ThemedText style={styles.tagline}>{tagline}</ThemedText> : null}
       {overview ? (
         <>
@@ -113,11 +114,70 @@ export function DetailHero({
   extra?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const artUri = IMG(backdrop, "w780") ?? IMG(poster, "w342");
+  const { width, wide } = useLayout();
+  const artUri = IMG(backdrop, wide ? "w1280" : "w780") ?? IMG(poster, "w342");
   const posterUri = IMG(poster, "w500");
-  const posterWidth = Math.min(200, width * 0.5);
+  const posterWidth = wide ? Math.min(240, width * 0.28) : Math.min(200, width * 0.5);
   const shownFacts = facts.filter(Boolean);
+
+  const genreChips = genres?.length ? (
+    <View style={[styles.genreRow, wide && styles.genreRowInline]}>
+      {genres.map((g) => (
+        <View key={g.id} style={styles.genreChip}>
+          <ThemedText style={styles.genreText}>{g.name}</ThemedText>
+        </View>
+      ))}
+    </View>
+  ) : null;
+
+  // Tablets and landscape: poster on the left, everything else beside it.
+  if (wide) {
+    return (
+      <View>
+        <View style={[styles.artWrap, { height: insets.top + posterWidth * 1.5 + 80 }]}>
+          {artUri ? <Image source={{ uri: artUri }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={18} /> : null}
+          <LinearGradient
+            colors={["rgba(21,25,31,0.55)", "rgba(21,25,31,0.8)", colors.background]}
+            locations={[0, 0.6, 1]}
+            style={StyleSheet.absoluteFill}
+          />
+        </View>
+        <View style={[styles.wideHead, { paddingTop: insets.top + 56, paddingHorizontal: spacing[6] }]}>
+          <View style={[styles.posterShadow, { width: posterWidth, height: posterWidth * 1.5 }]}>
+            {posterUri ? (
+              <Image source={{ uri: posterUri }} style={styles.poster} contentFit="cover" transition={200} />
+            ) : (
+              <View style={[styles.poster, { backgroundColor: colors.card }]} />
+            )}
+          </View>
+          <View style={styles.wideInfo}>
+            <ThemedText style={[styles.titleText, styles.titleTextWide]}>{title}</ThemedText>
+            {shownFacts.length ? (
+              <View style={[styles.factsRow, styles.factsRowWide]}>
+                {shownFacts.map((f, i) => (
+                  <View key={i} style={styles.factItem}>
+                    {i > 0 ? <ThemedText variant="muted" style={styles.factText}> • </ThemedText> : null}
+                    {typeof f === "string" ? (
+                      <ThemedText variant="muted" style={styles.factText}>
+                        {f}
+                      </ThemedText>
+                    ) : (
+                      f
+                    )}
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            <TmdbScore vote={vote} />
+            {actions ? <View style={[styles.actions, styles.actionsWide]}>{actions}</View> : null}
+            {extra ? <View style={styles.extraWide}>{extra}</View> : null}
+            <Overview tagline={tagline} overview={overview} inline />
+            {genreChips}
+          </View>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View>
@@ -169,15 +229,7 @@ export function DetailHero({
 
       <Overview tagline={tagline} overview={overview} />
 
-      {genres?.length ? (
-        <View style={styles.genreRow}>
-          {genres.map((g) => (
-            <View key={g.id} style={styles.genreChip}>
-              <ThemedText style={styles.genreText}>{g.name}</ThemedText>
-            </View>
-          ))}
-        </View>
-      ) : null}
+      {genreChips}
     </View>
   );
 }
@@ -370,6 +422,14 @@ export function BackLink({ label }: { label: string }) {
 const styles = StyleSheet.create({
   artWrap: { position: "absolute", top: 0, left: 0, right: 0, overflow: "hidden" },
   head: { alignItems: "center", paddingHorizontal: spacing[4] },
+  wideHead: { flexDirection: "row", alignItems: "flex-start", gap: spacing[8] },
+  wideInfo: { flex: 1, alignItems: "flex-start", paddingTop: spacing[2] },
+  titleTextWide: { marginTop: 0, textAlign: "left", fontSize: 32, lineHeight: 38 },
+  factsRowWide: { justifyContent: "flex-start" },
+  actionsWide: { alignItems: "flex-start" },
+  extraWide: { alignSelf: "flex-start" },
+  overviewInline: { marginTop: spacing[5], maxWidth: 720 },
+  genreRowInline: { paddingHorizontal: 0 },
   posterShadow: {
     borderRadius: radius.xl,
     backgroundColor: colors.card,

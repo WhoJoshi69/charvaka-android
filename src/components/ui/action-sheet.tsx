@@ -95,7 +95,8 @@ export function ActionSheetItem({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, justifyContent: "flex-end" },
+  // On tablets and in landscape the sheet stays a centred, phone-width panel instead of spanning the screen.
+  root: { flex: 1, justifyContent: "flex-end", alignItems: "center" },
   backdrop: { backgroundColor: "rgba(0,0,0,0.6)" },
   handleZone: { paddingTop: spacing[1], paddingBottom: spacing[2] },
   sheet: {
@@ -103,7 +104,9 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius["3xl"],
     borderTopRightRadius: radius["3xl"],
     paddingBottom: spacing[8],
-    maxHeight: "75%",
+    maxHeight: "85%",
+    width: "100%",
+    maxWidth: 560,
   },
   grabber: {
     alignSelf: "center",

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "expo-router";
-import { FlatList, Pressable, RefreshControl, StyleSheet, useWindowDimensions, View } from "react-native";
+import { FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-native";
 import { Check, ChevronDown, Heart } from "lucide-react-native";
 
 import { MediaCard, MediaCardSkeleton } from "@/components/media-card";
@@ -8,11 +8,11 @@ import { ActionSheet, ActionSheetItem } from "@/components/ui/action-sheet";
 import { Button } from "@/components/ui/button";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { ThemedText } from "@/components/ui/themed-text";
+import { POSTER_MIN_WIDTH, useGrid } from "@/hooks/use-layout";
 import { colors, fonts, radius, spacing } from "@/constants/theme";
 import { isReleased, useForYou, type ForYouItem } from "@/lib/for-you";
 import { dateOf, titleOf, type MediaKind } from "@/lib/tmdb";
 
-const COLUMNS = 3;
 const GAP = spacing[3];
 
 const SORTS = [
@@ -28,7 +28,7 @@ const people = (names: string[]) => (names.length > 2 ? `${names.slice(0, 2).joi
 
 export default function ForYouPage() {
   const router = useRouter();
-  const { width } = useWindowDimensions();
+  const { columns: COLUMNS, itemWidth: cardWidth } = useGrid({ minItemWidth: POSTER_MIN_WIDTH, gap: GAP, minColumns: 3 });
   const { items, hasFavourites, isLoading, isFetching, refresh } = useForYou();
   const [kind, setKind] = useState<MediaKind>("movie");
   const [when, setWhen] = useState<"released" | "upcoming">("released");
@@ -55,8 +55,6 @@ export default function ForYouPage() {
     };
     return out.sort(cmp[sort]);
   }, [items, kind, when, sort]);
-
-  const cardWidth = (width - spacing[4] * 2 - GAP * (COLUMNS - 1)) / COLUMNS;
 
   const header = (
     <View style={styles.header}>
@@ -122,8 +120,8 @@ export default function ForYouPage() {
       <FlatList
         style={{ backgroundColor: colors.background }}
         data={isLoading ? [] : list}
-        key={`${kind}-${when}`}
-        numColumns={COLUMNS}
+        key={`${kind}-${when}-${COLUMNS}`}
+      numColumns={COLUMNS}
         keyExtractor={(i) => `${i.kind}-${i.id}`}
         columnWrapperStyle={{ gap: GAP, paddingHorizontal: spacing[4] }}
         ItemSeparatorComponent={() => <View style={{ height: spacing[5] }} />}

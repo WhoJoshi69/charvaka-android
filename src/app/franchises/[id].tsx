@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { Play } from "lucide-react-native";
@@ -11,12 +11,12 @@ import { MediaCard } from "@/components/media-card";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { ThemedText } from "@/components/ui/themed-text";
+import { POSTER_MIN_WIDTH, useGrid } from "@/hooks/use-layout";
 import { colors, fonts, radius, spacing } from "@/constants/theme";
 import { getFranchise, partDate, type FranchisePart, type FranchisesPage } from "@/lib/franchises";
 import { IMG, yearOf } from "@/lib/tmdb";
 import { useTracker } from "@/lib/tracker";
 
-const COLUMNS = 3;
 const GAP = spacing[3];
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -24,7 +24,7 @@ export default function FranchisePage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const qc = useQueryClient();
-  const { width } = useWindowDimensions();
+  const { columns: COLUMNS, itemWidth: cardWidth } = useGrid({ minItemWidth: POSTER_MIN_WIDTH, gap: GAP, minColumns: 3 });
   const [order, setOrder] = useState<"release" | "rating">("release");
   const [expanded, setExpanded] = useState(false);
 
@@ -78,14 +78,13 @@ export default function FranchisePage() {
       : `${Math.min(...years)} – ${Math.max(...years)}`
     : "";
   const backdrop = IMG(franchise.backdrop_path, "w1280");
-  const cardWidth = (width - spacing[4] * 2 - GAP * (COLUMNS - 1)) / COLUMNS;
   const open = (p: FranchisePart) => router.push(p.media_type === "tv" ? `/tv/${p.id}` : `/movie/${p.id}`);
 
   return (
     <FlatList
       style={{ backgroundColor: colors.background }}
       data={parts}
-      key={order}
+      key={`${order}-${COLUMNS}`}
       numColumns={COLUMNS}
       keyExtractor={(p) => `${p.media_type}-${p.id}`}
       columnWrapperStyle={{ gap: GAP, paddingHorizontal: spacing[4] }}

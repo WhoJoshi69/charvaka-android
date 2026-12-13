@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { ActivityIndicator, FlatList, Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, FlatList, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { format, parseISO } from "date-fns";
 import { ExternalLink, Heart, MoreVertical, Star } from "lucide-react-native";
@@ -15,6 +15,7 @@ import { PressableScale } from "@/components/ui/pressable-scale";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { ThemedText } from "@/components/ui/themed-text";
 import { useRiseIn } from "@/hooks/use-rise-in";
+import { POSTER_MIN_WIDTH, useGrid } from "@/hooks/use-layout";
 import { colors, fonts, radius, spacing } from "@/constants/theme";
 import { getPerson, IMG, kindOf, titleOf, yearOf, type PersonCreditItem } from "@/lib/tmdb";
 import { rowFromItem, useTracker } from "@/lib/tracker";
@@ -153,13 +154,12 @@ function Biography({ text }: { text: string }) {
 }
 
 const PAGE = 30;
-const COLUMNS = 3;
 const GAP = spacing[3];
 
 export default function PersonPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const personId = Number(id);
-  const { width: screenWidth } = useWindowDimensions();
+  const { itemWidth: cardWidth } = useGrid({ minItemWidth: POSTER_MIN_WIDTH, gap: GAP, minColumns: 3 });
   const { data: person, isLoading } = useQuery({
     queryKey: ["person", personId],
     queryFn: () => getPerson(personId),
@@ -200,8 +200,6 @@ export default function PersonPage() {
   const activeKind = kind ?? (movies.length || !shows.length ? "movie" : "tv");
   const list = activeKind === "movie" ? movies : shows;
   const acting = activeRole === "cast";
-
-  const cardWidth = (screenWidth - spacing[4] * 2 - GAP * (COLUMNS - 1)) / COLUMNS;
   const ageNow = age(person.birthday, person.deathday);
   const profile = IMG(person.profile_path, "w500");
   const favorited = isFavorite(person.id);

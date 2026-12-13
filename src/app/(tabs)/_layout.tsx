@@ -125,8 +125,11 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: "absolute", left: 16, right: 16 },
+  // Centred and capped so it stays a compact pill on tablets and in landscape.
+  wrap: { position: "absolute", left: 16, right: 16, alignItems: "center" },
   bar: {
+    width: "100%",
+    maxWidth: 480,
     height: BAR_HEIGHT,
     flexDirection: "row",
     alignItems: "center",

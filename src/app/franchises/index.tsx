@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
 import { Search as SearchIcon } from "lucide-react-native";
 
 import { FranchiseCard, useFeaturedFranchises } from "@/components/franchise-card";
 import { Shimmer } from "@/components/shimmer";
 import { Input } from "@/components/ui/input";
 import { ThemedText } from "@/components/ui/themed-text";
+import { useGrid } from "@/hooks/use-layout";
 import { colors, fonts, radius, spacing } from "@/constants/theme";
 
 export default function FranchisesPage() {
-  const { width } = useWindowDimensions();
   const { data, isLoading, hasNextPage, isFetchingNextPage, fetchNextPage } = useFeaturedFranchises();
   const [q, setQ] = useState("");
   const query = q.trim().toLowerCase();
@@ -26,12 +26,15 @@ export default function FranchisesPage() {
       )
     : all;
   const total = data?.pages[0]?.total_results;
-  const cardWidth = width - spacing[4] * 2;
+  const { columns, itemWidth: cardWidth } = useGrid({ minItemWidth: 340, gap: spacing[4] });
 
   return (
     <FlatList
       style={{ backgroundColor: colors.background }}
       data={isLoading ? [] : shown}
+      key={columns}
+      numColumns={columns}
+      columnWrapperStyle={columns > 1 ? { gap: spacing[4], paddingHorizontal: spacing[4] } : undefined}
       keyExtractor={(f) => String(f.id)}
       contentContainerStyle={{ paddingBottom: spacing[12], gap: spacing[4] }}
       keyboardShouldPersistTaps="handled"
@@ -56,7 +59,7 @@ export default function FranchisesPage() {
         </View>
       }
       renderItem={({ item }) => (
-        <View style={{ paddingHorizontal: spacing[4] }}>
+        <View style={columns > 1 ? undefined : { paddingHorizontal: spacing[4] }}>
           <FranchiseCard franchise={item} width={cardWidth} />
         </View>
       )}

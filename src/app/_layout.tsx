@@ -4,7 +4,8 @@ import { ArrowLeft } from "lucide-react-native";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import { View } from "react-native";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import Toast from "react-native-toast-message";
@@ -61,6 +62,16 @@ const overArtwork = {
   headerLeft: () => <BackButton glass />,
 } as const;
 
+/** Keeps every screen clear of a landscape camera cutout or side navigation bar. */
+function SideInsets({ children }: { children: React.ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ flex: 1, paddingLeft: insets.left, paddingRight: insets.right, backgroundColor: colors.background }}>
+      {children}
+    </View>
+  );
+}
+
 export default function RootLayout() {
   const [fontsReady] = useFonts({
     Roboto_400Regular,
@@ -98,6 +109,7 @@ export default function RootLayout() {
           {ready ? (
             <>
               <StatusBar style="light" />
+              <SideInsets>
               <Stack
                 screenOptions={{
                   headerStyle: { backgroundColor: colors.background },
@@ -142,6 +154,7 @@ export default function RootLayout() {
                 <Stack.Screen name="letterboxd/index" options={{ title: "" }} />
                 <Stack.Screen name="letterboxd/[owner]/[slug]" options={{ title: "" }} />
               </Stack>
+              </SideInsets>
               <Toast />
             </>
           ) : null}

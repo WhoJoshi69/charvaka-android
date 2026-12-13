@@ -1,11 +1,12 @@
 import { useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { ActivityIndicator, FlatList, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 
 import { MediaCard } from "@/components/media-card";
 import { ThemedText } from "@/components/ui/themed-text";
+import { POSTER_MIN_WIDTH, useGrid } from "@/hooks/use-layout";
 import { colors, spacing } from "@/constants/theme";
 import { getCollection, IMG } from "@/lib/tmdb";
 
@@ -17,8 +18,7 @@ export default function CollectionPage() {
     queryFn: () => getCollection(collectionId),
     enabled: Number.isFinite(collectionId),
   });
-  const { width: windowWidth } = useWindowDimensions();
-  const cardWidth = (windowWidth - spacing[4] * 2 - spacing[3] * 2) / 3;
+  const { columns, itemWidth: cardWidth } = useGrid({ minItemWidth: POSTER_MIN_WIDTH, minColumns: 3 });
 
   if (isLoading || !collection) {
     return (
@@ -35,7 +35,8 @@ export default function CollectionPage() {
     <FlatList
       style={{ backgroundColor: colors.background }}
       data={parts}
-      numColumns={3}
+      key={columns}
+      numColumns={columns}
       keyExtractor={(p) => String(p.id)}
       columnWrapperStyle={{ gap: spacing[3], paddingHorizontal: spacing[4] }}
       ItemSeparatorComponent={() => <View style={{ height: spacing[5] }} />}

@@ -2,18 +2,18 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocalSearchParams } from "expo-router";
 import { useInfiniteQuery, useQueries } from "@tanstack/react-query";
 import * as WebBrowser from "expo-web-browser";
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from "react-native";
 import { Check, ExternalLink, EyeOff } from "lucide-react-native";
 
 import { MediaCard, MediaCardSkeleton } from "@/components/media-card";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import { ThemedText } from "@/components/ui/themed-text";
+import { POSTER_MIN_WIDTH, useGrid } from "@/hooks/use-layout";
 import { colors, fonts, radius, spacing } from "@/constants/theme";
 import { getListPage, useRecentLists, type ListEntry } from "@/lib/letterboxd";
 import { matchQuery, type MatchedItem } from "@/lib/tmdb-match";
 import { useTracker } from "@/lib/tracker";
 
-const COLUMNS = 3;
 const GAP = spacing[3];
 const STEP = 30;
 
@@ -21,8 +21,7 @@ type Cell = { key: string; state: "pending" } | { key: string; state: "item"; it
 
 export default function LetterboxdListPage() {
   const { owner, slug } = useLocalSearchParams<{ owner: string; slug: string }>();
-  const { width } = useWindowDimensions();
-  const cardWidth = (width - spacing[4] * 2 - GAP * (COLUMNS - 1)) / COLUMNS;
+  const { columns: COLUMNS, itemWidth: cardWidth } = useGrid({ minItemWidth: POSTER_MIN_WIDTH, gap: GAP, minColumns: 3 });
   const [visible, setVisible] = useState(STEP);
   const [hideTracked, setHideTracked] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -99,6 +98,7 @@ export default function LetterboxdListPage() {
     <FlatList
       style={{ backgroundColor: colors.background }}
       data={first ? cells : []}
+      key={COLUMNS}
       numColumns={COLUMNS}
       keyExtractor={(c, i) => `${c.key}-${i}`}
       columnWrapperStyle={{ gap: GAP, paddingHorizontal: spacing[4] }}

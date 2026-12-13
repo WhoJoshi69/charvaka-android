@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Alert, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, StyleSheet, View } from "react-native";
 import { Pencil, Trash2 } from "lucide-react-native";
 
 import { RandomPickButton } from "@/components/random-pick-button";
@@ -44,8 +44,8 @@ export default function ListDetail() {
     ]);
   };
 
-  return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: spacing[10] }}>
+  const header = (
+    <View>
       <View style={styles.header}>
         <View>
           <ThemedText variant="eyebrow">{isHidden ? "Not interested" : "List"}</ThemedText>
@@ -85,11 +85,19 @@ export default function ListDetail() {
           ]}
         />
       </View>
+    </View>
+  );
 
-      {!isLoading && (
+  return (
+    // The grid is the only scroller (the header scrolls inside it), so long lists stay virtualised.
+    <View style={{ flex: 1 }}>
+      {isLoading ? (
+        header
+      ) : (
         <TrackerGrid
           rows={tab === "movies" ? movies : shows}
           listName={name}
+          header={header}
           empty={tab === "movies" ? "No movies in this list yet." : "No TV shows in this list yet."}
         />
       )}
@@ -122,7 +130,7 @@ export default function ListDetail() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </ScrollView>
+    </View>
   );
 }
 

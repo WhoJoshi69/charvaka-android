@@ -364,6 +364,25 @@ export const getTv = (id: number) =>
     include_image_language: "en,null",
   });
 
+/**
+ * Just what a poster card shows (poster, title, rating, dates). Grids of saved titles use this
+ * instead of getMovie/getTv, whose credits/images/recommendations make each response 50–100x larger.
+ */
+export async function getCardItem(kind: MediaKind, id: number): Promise<TmdbItem> {
+  const d = await tmdb<TmdbItem>(`/${kind}/${id}`);
+  return {
+    id: d.id,
+    title: d.title,
+    name: d.name,
+    poster_path: d.poster_path ?? null,
+    backdrop_path: d.backdrop_path ?? null,
+    vote_average: d.vote_average,
+    release_date: d.release_date,
+    first_air_date: d.first_air_date,
+    media_type: kind,
+  };
+}
+
 export const pickLogo = (images: MovieDetails["images"]) => {
   const logos = images?.logos ?? [];
   return logos.find((l) => l.iso_639_1 === "en") ?? logos.find((l) => l.iso_639_1 === null) ?? logos[0];

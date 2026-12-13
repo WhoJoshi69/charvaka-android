@@ -12,6 +12,8 @@ export const SUBSCRIPTIONS_TABLE = "subscriptions";
 export const YOUTUBE_VIDEOS_TABLE = "youtube_videos";
 const WATCHED_LIST = "watched";
 const SUBSCRIPTION_FEED_WINDOW_DAYS = 20;
+/** A channel in the subscriptions feed; uploads from before `since` (when you subscribed) are left out. */
+export type FeedChannel = { id: string; title: string; since: number };
 
 export type SubscriptionRow = {
   id: string;
@@ -161,11 +163,15 @@ export type FeedPage = { videos: YoutubeVideo[]; startMs: number; endMs: number;
 
 /** Collects one channel's uploads newer than startMs, keeping anything older for the next window. */
 async function channelWindow(
-  channel: { id: string; title: string },
+  channel: FeedChannel,
   startMs: number,
   cursor: ChannelCursor | undefined,
 ): Promise<{ videos: YoutubeVideo[]; cursor: ChannelCursor }> {
   let { token, done, carry } = cursor ?? { token: null, done: false, carry: [] };
+  // Nothing from before the subscription date: once the window reaches it, this channel is finished.
+  if (startMs <= channel.since) {
+    startMs = channel.since;
+  }
   const inWindow: YoutubeVideo[] = [];
   const older: YoutubeVideo[] = [];
   for (const v of carry) (new Date(v.publishedAt).getTime() >= startMs ? inWindow : older).push(v);
@@ -184,20 +190,29 @@ async function channelWindow(
     token = json.nextPageToken ?? null;
     if (!token || !items.length) done = true;
   }
+  if (startMs <= channel.since) return { videos: inWindow, cursor: { token: null, done: true, carry: [] } };
   return { videos: inWindow, cursor: { token, done, carry: older } };
 }
 
 /** One SUBSCRIPTION_FEED_WINDOW_DAYS-long slice of uploads across every channel, newest first. */
-async function getSubscriptionFeedPage(channels: { id: string; title: string }[], param: FeedPageParam): Promise<FeedPage> {
+async function getSubscriptionFeedPage(channels: FeedChannel[], param: FeedPageParam): Promise<FeedPage> {
   const startMs = param.endMs - SUBSCRIPTION_FEED_WINDOW_DAYS * 864e5;
-  const results = await Promise.all(channels.map((c) => channelWindow(c, startMs, param.cursors[c.id])));
-  const cursors: Record<string, ChannelCursor> = {};
-  channels.forEach((c, i) => (cursors[c.id] = results[i].cursor));
+  // Channels whose subscription date is after this whole window have nothing left to give.
+  const active = channels.filter((c) => !param.cursors[c.id]?.done || param.cursors[c.id]?.carry.length);
+  const results = await Promise.all(
+    active.map((c) =>
+      c.since >= param.endMs
+        ? Promise.resolve({ videos: [], cursor: { token: null, done: true, carry: [] } as ChannelCursor })
+        : channelWindow(c, startMs, param.cursors[c.id]),
+    ),
+  );
+  const cursors: Record<string, ChannelCursor> = { ...param.cursors };
+  active.forEach((c, i) => (cursors[c.id] = results[i].cursor));
   const videos = results
     .flatMap((r) => r.videos)
     .filter((v) => new Date(v.publishedAt).getTime() < param.endMs)
     .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
-  const exhausted = Object.values(cursors).every((c) => c.done && !c.carry.length);
+  const exhausted = channels.every((c) => cursors[c.id]?.done && !cursors[c.id]?.carry.length);
   return { videos, startMs, endMs: param.endMs, next: exhausted ? null : { endMs: startMs, cursors } };
 }
 
@@ -234,11 +249,12 @@ export function useChannelVideos(channel: { id: string; title: string } | null) 
   return { ...query, videos: query.data?.pages.flatMap((p) => p.videos) ?? [] };
 }
 
-export function useSubscriptionFeed(channels: { id: string; title: string }[]) {
+export function useSubscriptionFeed(channels: FeedChannel[]) {
   const key = [...channels.map((c) => c.id)].sort().join(",");
+  const since = useMemo(() => new Map(channels.map((c) => [c.id, c.since])), [channels]);
   const query = useInfiniteQuery({
-    // v2: pages of 20-day windows (the old key held one flat array).
-    queryKey: ["youtube-subscription-feed-v2", key],
+    // v3: each channel only goes back to when you subscribed to it.
+    queryKey: ["youtube-subscription-feed-v3", key],
     queryFn: ({ pageParam }) => getSubscriptionFeedPage(channels, pageParam),
     initialPageParam: { endMs: Date.now() + 60_000, cursors: {} } as FeedPageParam,
     getNextPageParam: (last) => last.next ?? undefined,
@@ -250,8 +266,9 @@ export function useSubscriptionFeed(channels: { id: string; title: string }[]) {
     const seen = new Set<string>();
     return (query.data?.pages ?? [])
       .flatMap((p) => p.videos)
+      .filter((v) => new Date(v.publishedAt).getTime() >= (since.get(v.channelId) ?? 0))
       .filter((v) => (seen.has(v.id) ? false : (seen.add(v.id), true)));
-  }, [query.data]);
+  }, [query.data, since]);
   const pages = query.data?.pages ?? [];
   const days = pages.length ? Math.round((pages[0].endMs - pages[pages.length - 1].startMs) / 864e5) : SUBSCRIPTION_FEED_WINDOW_DAYS;
   return { ...query, videos, days };

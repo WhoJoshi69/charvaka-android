@@ -26,7 +26,7 @@ const PERSISTED_ROOTS = new Set([
   "detail",
   "youtube-subscriptions",
   "youtube-watched-videos-all",
-  "youtube-subscription-feed-v2",
+  "youtube-subscription-feed-v3",
   "youtube-channel-details",
   "studios-featured-logos",
   "for-you",

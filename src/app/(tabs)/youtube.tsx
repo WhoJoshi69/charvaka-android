@@ -39,11 +39,17 @@ function Header({ mode, setMode }: { mode: "feed" | "channels"; setMode: (m: "fe
   );
 }
 
-/** Unwatched uploads from the last 20 days across every subscribed channel. */
+/**
+ * Watched marks only exist from 2 Sep 2026, when the web feed covered the 20 days before it; anything
+ * older was never shown, so it would come back as "new". The feed doesn't reach past this.
+ */
+const WATCH_TRACKING_START_MS = Date.parse("2026-08-13T00:00:00Z");
+
+/** Unwatched uploads across every subscribed channel, each going back only to when you subscribed. */
 function FeedSection({ header }: { header: React.ReactElement }) {
   const { rows, isLoading: subsLoading } = useSubscriptions();
   const { isWatched, isLoading: watchedLoading } = useWatchedVideos();
-  const channels = useMemo(() => rows.map((r) => ({ id: r.id, title: r.title })), [rows]);
+  const channels = useMemo(() => rows.map((r) => ({ id: r.id, title: r.title, since: Math.max(new Date(r.created_at).getTime() || 0, WATCH_TRACKING_START_MS) })), [rows]);
   const feed = useSubscriptionFeed(channels);
   const unwatched = useMemo(() => feed.videos.filter((v) => !isWatched(v.id)), [feed.videos, isWatched]);
   const loading = subsLoading || watchedLoading || (channels.length > 0 && feed.isLoading);
@@ -64,13 +70,13 @@ function FeedSection({ header }: { header: React.ReactElement }) {
       videos={unwatched}
       isLoading={loading}
       header={header}
-      countLabel={loading ? "Loading your feed…" : `${unwatched.length} new · last ${feed.days} days`}
+      countLabel={loading ? "Loading your feed…" : `${unwatched.length} new · ${hasNextPage ? `last ${feed.days} days` : "since you subscribed"}`}
       emptyText={
         !channels.length
           ? "Subscribe to channels to build your feed."
           : hasNextPage
             ? "Looking further back…"
-            : "You're all caught up. No unwatched uploads."
+            : "You're all caught up. No unwatched uploads since you subscribed."
       }
       onEndReached={loadMore}
       loadingMore={isFetchingNextPage}

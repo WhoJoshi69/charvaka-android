@@ -143,6 +143,7 @@ export default function RootLayout() {
                 <Stack.Screen name="lists/[name]" options={{ title: "" }} />
                 <Stack.Screen name="youtube/[id]" options={{ title: "" }} />
                 <Stack.Screen name="releases" options={{ title: "" }} />
+                <Stack.Screen name="cycle" options={{ title: "" }} />
                 <Stack.Screen name="studios" options={{ title: "" }} />
                 <Stack.Screen name="for-you" options={{ title: "" }} />
                 <Stack.Screen name="franchises/index" options={{ title: "" }} />

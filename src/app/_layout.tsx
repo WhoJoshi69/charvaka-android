@@ -20,7 +20,7 @@ import {
 import { CircleButton } from "@/components/ui/circle-button";
 import { colors, fonts } from "@/constants/theme";
 import { CACHE_MAX_AGE, persistOptions } from "@/lib/query-persist";
-import { draftLists } from "@/lib/tracker";
+import { draftLists, useTrackerRows } from "@/lib/tracker";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -61,6 +61,12 @@ const overArtwork = {
   headerStyle: { backgroundColor: "transparent" },
   headerLeft: () => <BackButton glass />,
 } as const;
+
+/** Loads the tracker rows whichever screen opens first; cards only read them from the cache. */
+function TrackerSync() {
+  useTrackerRows();
+  return null;
+}
 
 /** Keeps every screen clear of a landscape camera cutout or side navigation bar. */
 function SideInsets({ children }: { children: React.ReactNode }) {
@@ -109,6 +115,7 @@ export default function RootLayout() {
           {ready ? (
             <>
               <StatusBar style="light" />
+              <TrackerSync />
               <SideInsets>
               <Stack
                 screenOptions={{

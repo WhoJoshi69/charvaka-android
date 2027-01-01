@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useMemo } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { db, TABLE } from "./db";
 import { dateOf, kindOf, titleOf, yearOf, type MediaKind, type TmdbItem } from "./tmdb";
 
@@ -152,6 +152,9 @@ export function useTrackerRows() {
     queryFn: fetchRowsWithLocalWrites,
     staleTime: 5 * 60_000,
     refetchInterval: 5 * 60_000,
+    // The default deep-compares and copies all ~13k rows on every write: an add shifts every row by
+    // one, so nothing matches. Writes below already keep the untouched row objects.
+    structuralSharing: false,
   });
 }
 
@@ -167,6 +170,8 @@ export type TrackerIndex = {
   rows: TrackerRow[];
   status: (tmdbId: number, mediaType?: DbMediaType) => ItemStatus;
   lists: { name: string; movies: number; shows: number; total: number; poster?: TrackerRow }[];
+  /** Keys (see statusKey) of hidden titles; the same Set object until what's hidden changes. */
+  hidden: ReadonlySet<string>;
 };
 
 const EMPTY: ItemStatus = { watched: false, watchlist: false, dislikedTrailer: false, hidden: false, lists: [] };
@@ -186,6 +191,7 @@ function buildIndex(data: TrackerRow[] | undefined, drafts: string[] | undefined
   const rows = data ?? [];
   const byId = new Map<string, ItemStatus>();
   const listMap = new Map<string, { movies: number; shows: number; total: number }>();
+  const hidden = new Set<string>();
 
   for (const row of rows) {
     const key = statusKey(row.tmdbId, row.mediaType);
@@ -197,7 +203,10 @@ function buildIndex(data: TrackerRow[] | undefined, drafts: string[] | undefined
     if (row.listName === WATCHED) entry.watched = true;
     else if (row.listName === WATCHLIST) entry.watchlist = true;
     else if (row.listName === DISLIKED_TRAILER) entry.dislikedTrailer = true;
-    else if (row.listName === HIDDEN) entry.hidden = true;
+    else if (row.listName === HIDDEN) {
+      entry.hidden = true;
+      hidden.add(key);
+    }
     else entry.lists.push(row.listName);
 
     if (isCustomList(row.listName)) {
@@ -213,8 +222,11 @@ function buildIndex(data: TrackerRow[] | undefined, drafts: string[] | undefined
     if (!listMap.has(name)) listMap.set(name, { movies: 0, shows: 0, total: 0 });
   }
 
+  const prevHidden = cached?.index.hidden;
+  const sameHidden = prevHidden?.size === hidden.size && [...hidden].every((k) => prevHidden.has(k));
   const index: BuiltIndex = {
     rows,
+    hidden: sameHidden ? prevHidden : hidden,
     status: (tmdbId: number, mediaType?: DbMediaType) => byId.get(statusKey(tmdbId, mediaType ?? null)) ?? EMPTY,
     lists: [...listMap.entries()]
       .map(([name, v]) => ({ name, ...v }))
@@ -230,16 +242,73 @@ export function useTracker(): TrackerIndex & { isLoading: boolean } {
   return useMemo(() => ({ ...buildIndex(data, drafts), isLoading }), [data, drafts, isLoading]);
 }
 
+// ---- Narrow subscriptions ----
+// useTracker() re-renders its component on every change to any title. Anything repeated per card uses
+// the hooks below instead, which only re-render when the value they return is different.
+const rowListeners = new Set<() => void>();
+let watchedClient: QueryClient | null = null;
+let lastSeenRows: unknown;
+
+function subscribeToRows(qc: QueryClient, onChange: () => void) {
+  if (watchedClient !== qc) {
+    watchedClient = qc;
+    // One cache subscription shared by every card.
+    qc.getQueryCache().subscribe(({ query }) => {
+      if (query.queryKey[0] !== "tracker" || query.state.data === lastSeenRows) return;
+      lastSeenRows = query.state.data;
+      rowListeners.forEach((fn) => fn());
+    });
+  }
+  rowListeners.add(onChange);
+  return () => {
+    rowListeners.delete(onChange);
+  };
+}
+
+const currentIndex = (qc: QueryClient) =>
+  buildIndex(qc.getQueryData<TrackerRow[]>(["tracker"]), qc.getQueryData<string[]>(["draft-lists"]));
+
+function useTrackerValue<T>(read: (index: BuiltIndex) => T): T {
+  const qc = useQueryClient();
+  const subscribe = useCallback((onChange: () => void) => subscribeToRows(qc, onChange), [qc]);
+  const snapshot = () => read(currentIndex(qc));
+  return useSyncExternalStore(subscribe, snapshot, snapshot);
+}
+
+const sameStatus = (a: ItemStatus, b: ItemStatus) =>
+  a === b ||
+  (a.watched === b.watched &&
+    a.watchlist === b.watchlist &&
+    a.dislikedTrailer === b.dislikedTrailer &&
+    a.hidden === b.hidden &&
+    a.lists.length === b.lists.length &&
+    a.lists.every((name) => b.lists.includes(name)));
+
+// Each index rebuild makes new status objects; hand out the previous one while it still matches.
+const stableStatus = new Map<string, ItemStatus>();
+
+/** One title's status. Re-renders only when this title changes, so use it in cards. */
+export function useItemStatus(tmdbId: number, mediaType: DbMediaType): ItemStatus {
+  return useTrackerValue((index) => {
+    const key = statusKey(tmdbId, mediaType);
+    const next = index.status(tmdbId, mediaType);
+    const prev = stableStatus.get(key);
+    if (prev && sameStatus(prev, next)) return prev;
+    stableStatus.set(key, next);
+    return next;
+  });
+}
+
 /** Drops titles the user hid ("not interested") from a discovery feed. */
 export function useVisibleItems(items: TmdbItem[] | undefined, kind?: MediaKind) {
-  const { status } = useTracker();
+  const hidden = useTrackerValue((index) => index.hidden);
   return useMemo(
     () =>
       (items ?? []).filter((i) => {
         const k = kind ?? kindOf(i);
-        return !status(i.id, k === "movie" ? "movie" : "show").hidden;
+        return !hidden.has(statusKey(i.id, k === "movie" ? "movie" : "show"));
       }),
-    [items, kind, status],
+    [items, kind, hidden],
   );
 }
 

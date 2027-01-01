@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
@@ -36,7 +36,7 @@ function daysUntil(releaseDate: string | null) {
   return diff > 0 ? diff : null;
 }
 
-export function TrackerCard({
+export const TrackerCard = memo(function TrackerCard({
   row,
   listName,
   width,
@@ -88,9 +88,12 @@ export function TrackerCard({
       ) : null}
     </View>
   );
-}
+});
 
 const PAGE_SIZE = 24;
+
+// Plain comparison: localeCompare is slow on Android, and these run over thousands of rows.
+const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 const SORT_OPTIONS = [
   { value: "added-desc", label: "Recently added" },
@@ -152,7 +155,7 @@ export function TrackerGrid({
 
     switch (sort) {
       case "added-asc":
-        out.sort((a, b) => (a.addedAt ?? "").localeCompare(b.addedAt ?? ""));
+        out.sort((a, b) => compare(a.addedAt ?? "", b.addedAt ?? ""));
         break;
       case "title-asc":
         out.sort((a, b) => title(a).localeCompare(title(b)));
@@ -161,10 +164,10 @@ export function TrackerGrid({
         out.sort((a, b) => title(b).localeCompare(title(a)));
         break;
       case "release-desc":
-        out.sort((a, b) => release(b).localeCompare(release(a)));
+        out.sort((a, b) => compare(release(b), release(a)));
         break;
       case "release-asc":
-        out.sort((a, b) => release(a).localeCompare(release(b)));
+        out.sort((a, b) => compare(release(a), release(b)));
         break;
       case "rating-desc":
         out.sort((a, b) => rating(b) - rating(a));
@@ -174,7 +177,7 @@ export function TrackerGrid({
         break;
       case "added-desc":
       default:
-        out.sort((a, b) => (b.addedAt ?? "").localeCompare(a.addedAt ?? ""));
+        out.sort((a, b) => compare(b.addedAt ?? "", a.addedAt ?? ""));
         break;
     }
     return out;

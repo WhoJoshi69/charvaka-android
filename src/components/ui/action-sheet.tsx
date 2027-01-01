@@ -35,7 +35,9 @@ export function ActionSheet({
       Animated.timing(progress, { toValue: 0, duration: 200, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(
         ({ finished }) => {
           if (finished) setMounted(false);
-          onClosed?.();
+          // The modal covers the whole screen and swallows touches until it's really gone, so let it
+          // unmount before any heavy work starts; otherwise the page behind can't be scrolled.
+          setTimeout(() => onClosed?.(), 60);
         },
       );
     }

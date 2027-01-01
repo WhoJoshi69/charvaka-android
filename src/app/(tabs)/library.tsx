@@ -20,7 +20,7 @@ import { colors, fonts, radius, spacing, TAB_BAR_CLEARANCE } from "@/constants/t
 import { IMG } from "@/lib/tmdb";
 import { toast } from "@/lib/toast";
 import { useFavoriteActorActions, useFavoriteActors, type FavoriteActorRow } from "@/lib/favorites";
-import { HIDDEN, WATCHED, WATCHLIST, useTracker, useTrackerActions, type TrackerRow } from "@/lib/tracker";
+import { HIDDEN, WATCHED, WATCHLIST, isCustomList, useTracker, useTrackerActions, type TrackerRow } from "@/lib/tracker";
 
 type Section = "watchlist" | "history" | "lists" | "favorites";
 
@@ -130,6 +130,8 @@ function ListsSection() {
     const score = (r: TrackerRow) => r.userRating ?? r.tmdbRating ?? 0;
     const grouped = new Map<string, TrackerRow[]>();
     for (const r of rows) {
+      // History alone is thousands of rows, and only custom lists get a deck.
+      if (!isCustomList(r.listName)) continue;
       const g = grouped.get(r.listName);
       if (g) g.push(r);
       else grouped.set(r.listName, [r]);

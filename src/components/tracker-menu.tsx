@@ -51,36 +51,66 @@ export function StatusBadges({
   );
 }
 
-export function TrackerMenu({
-  tmdbId,
-  mediaType,
-  makeRow,
-  trigger,
-  title,
-  open: openProp,
-  onOpenChange,
-}: {
+type MenuTarget = {
   tmdbId: number;
   mediaType?: DbMediaType;
   makeRow: (listName: string) => TrackerRow;
-  /** Tapping this opens the sheet. Optional when the sheet is opened another way (e.g. long-press). */
-  trigger?: React.ReactNode;
   /** Shown at the top of the sheet so it's clear which title the actions apply to. */
   title?: string;
+};
+
+export function TrackerMenu({
+  trigger,
+  open: openProp,
+  onOpenChange,
+  ...target
+}: MenuTarget & {
+  /** Tapping this opens the sheet. Optional when the sheet is opened another way (e.g. long-press). */
+  trigger?: React.ReactNode;
   /** Controlled open state, for opening the sheet from outside (long-press on a poster). */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const { status, lists } = useTracker();
-  const { add, remove, createList } = useTrackerActions();
   const [openState, setOpenState] = useState(false);
   const open = openProp ?? openState;
   const setOpen = (next: boolean) => {
     if (openProp === undefined) setOpenState(next);
     onOpenChange?.(next);
   };
+  // Every poster has a menu but few are ever opened, so the sheet (which follows every tracker
+  // change) only exists once it has been. It then stays, to finish its closing animation and save.
+  const [used, setUsed] = useState(false);
+  if (open && !used) setUsed(true);
+
+  return (
+    <>
+      {trigger ? (
+        <View
+          onTouchEnd={() => {
+            haptics.tap();
+            setOpen(true);
+          }}
+        >
+          {trigger}
+        </View>
+      ) : null}
+      {used ? <TrackerSheet {...target} open={open} setOpen={setOpen} /> : null}
+    </>
+  );
+}
+
+function TrackerSheet({
+  tmdbId,
+  mediaType,
+  makeRow,
+  title,
+  open,
+  setOpen,
+}: MenuTarget & { open: boolean; setOpen: (open: boolean) => void }) {
   const [newListOpen, setNewListOpen] = useState(false);
   const [name, setName] = useState("");
+  const { status, lists } = useTracker();
+  const { add, remove, createList } = useTrackerActions();
   const s = status(tmdbId, mediaType);
 
   // The sheet closes and the toast shows on tap. The change itself (an optimistic cache update that
@@ -119,17 +149,6 @@ export function TrackerMenu({
 
   return (
     <>
-      {trigger ? (
-        <View
-          onTouchEnd={() => {
-            haptics.tap();
-            setOpen(true);
-          }}
-        >
-          {trigger}
-        </View>
-      ) : null}
-
       <ActionSheet open={open} onOpenChange={setOpen} onClosed={runPending}>
         {title ? (
           <View style={styles.sheetTitle}>

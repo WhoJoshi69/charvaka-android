@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
@@ -12,11 +12,12 @@ import { ThemedText } from "@/components/ui/themed-text";
 import { useRiseIn } from "@/hooks/use-rise-in";
 import { colors, radius, spacing } from "@/constants/theme";
 import { IMG, kindOf, titleOf, yearOf, type MediaKind, type TmdbItem } from "@/lib/tmdb";
-import { rowFromItem, useTracker } from "@/lib/tracker";
+import { rowFromItem, useItemStatus } from "@/lib/tracker";
 
 const CARD_WIDTH = 120;
 
-export function MediaCard({
+/** Memoised: rows and grids re-render far more often than any one poster changes. */
+export const MediaCard = memo(function MediaCard({
   item,
   kind: kindProp,
   index = 0,
@@ -32,8 +33,7 @@ export function MediaCard({
 }) {
   const router = useRouter();
   const kind = kindProp ?? kindOf(item);
-  const { status } = useTracker();
-  const s = status(item.id, kind === "movie" ? "movie" : "show");
+  const s = useItemStatus(item.id, kind === "movie" ? "movie" : "show");
   // w342 is already sharper than a grid card needs; w500 only for the large ones.
   const poster = IMG(item.poster_path, width > 180 ? "w500" : "w342");
   const year = yearOf(item);
@@ -90,7 +90,7 @@ export function MediaCard({
       </PressableScale>
     </Animated.View>
   );
-}
+});
 
 export function PersonCard({ item, index = 0, width = CARD_WIDTH }: { item: TmdbItem; index?: number; width?: number }) {
   const router = useRouter();

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { ActivityIndicator, FlatList, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -18,7 +18,7 @@ import { useRiseIn } from "@/hooks/use-rise-in";
 import { POSTER_MIN_WIDTH, useGrid } from "@/hooks/use-layout";
 import { colors, fonts, radius, spacing } from "@/constants/theme";
 import { getPerson, IMG, kindOf, titleOf, yearOf, type PersonCreditItem } from "@/lib/tmdb";
-import { rowFromItem, useTracker } from "@/lib/tracker";
+import { rowFromItem, useItemStatus } from "@/lib/tracker";
 import { useFavoriteActorActions, useFavoriteActors } from "@/lib/favorites";
 import Animated from "react-native-reanimated";
 
@@ -62,12 +62,11 @@ function dedupeCredits(items: PersonCreditItem[]) {
   return [...byId.values()].sort(byNewest);
 }
 
-function FilmographyCard({ item, roleLabel, index, width }: { item: PersonCreditItem; roleLabel: string; index: number; width: number }) {
+const FilmographyCard = memo(function FilmographyCard({ item, roleLabel, index, width }: { item: PersonCreditItem; roleLabel: string; index: number; width: number }) {
   const router = useRouter();
   const kind = kindOf(item);
   const poster = IMG(item.poster_path, "w342");
-  const { status } = useTracker();
-  const s = status(item.id, kind === "movie" ? "movie" : "show");
+  const s = useItemStatus(item.id, kind === "movie" ? "movie" : "show");
   const riseStyle = useRiseIn(index);
   const [menuOpen, setMenuOpen] = useState(false);
   const year = yearOf(item);
@@ -122,7 +121,7 @@ function FilmographyCard({ item, roleLabel, index, width }: { item: PersonCredit
       </PressableScale>
     </Animated.View>
   );
-}
+});
 
 function Biography({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false);

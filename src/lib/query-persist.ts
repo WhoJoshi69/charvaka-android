@@ -8,6 +8,8 @@ import Storage from "expo-sqlite/kv-store";
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import type { Query } from "@tanstack/react-query";
 
+import { serializeCache } from "@/lib/serialize-cache";
+
 /** Bump when the shape of cached data changes, to discard caches written by older builds. */
 const CACHE_BUSTER = "v1";
 
@@ -40,9 +42,10 @@ export const persistOptions = {
   persister: createAsyncStoragePersister({
     storage: Storage,
     key: "charvaka-query-cache",
-    // Serialising a few MB on every change would stall the JS thread (badly while a long list
-    // loads hundreds of cards), so batch writes well apart.
+    // Writing a few MB on every change is wasteful (badly while a long list loads hundreds of
+    // cards), so batch writes well apart, and build the JSON in steps so it never stalls scrolling.
     throttleTime: 15000,
+    serialize: (client) => serializeCache(client),
   }),
   maxAge: CACHE_MAX_AGE,
   buster: CACHE_BUSTER,

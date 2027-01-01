@@ -158,7 +158,8 @@ export async function getChannelVideos(
 
 /** Where each channel's uploads listing got to, so older feed windows continue instead of restarting. */
 type ChannelCursor = { token: string | null; done: boolean; carry: YoutubeVideo[] };
-export type FeedPageParam = { endMs: number; cursors: Record<string, ChannelCursor> };
+/** endMs null = "now", resolved at fetch time so refetches (and the persisted cache) pick up new uploads. */
+export type FeedPageParam = { endMs: number | null; cursors: Record<string, ChannelCursor> };
 export type FeedPage = { videos: YoutubeVideo[]; startMs: number; endMs: number; next: FeedPageParam | null };
 
 /** Collects one channel's uploads newer than startMs, keeping anything older for the next window. */
@@ -196,12 +197,13 @@ async function channelWindow(
 
 /** One SUBSCRIPTION_FEED_WINDOW_DAYS-long slice of uploads across every channel, newest first. */
 async function getSubscriptionFeedPage(channels: FeedChannel[], param: FeedPageParam): Promise<FeedPage> {
-  const startMs = param.endMs - SUBSCRIPTION_FEED_WINDOW_DAYS * 864e5;
+  const endMs = param.endMs ?? Date.now() + 60_000;
+  const startMs = endMs - SUBSCRIPTION_FEED_WINDOW_DAYS * 864e5;
   // Channels whose subscription date is after this whole window have nothing left to give.
   const active = channels.filter((c) => !param.cursors[c.id]?.done || param.cursors[c.id]?.carry.length);
   const results = await Promise.all(
     active.map((c) =>
-      c.since >= param.endMs
+      c.since >= endMs
         ? Promise.resolve({ videos: [], cursor: { token: null, done: true, carry: [] } as ChannelCursor })
         : channelWindow(c, startMs, param.cursors[c.id]),
     ),
@@ -210,10 +212,10 @@ async function getSubscriptionFeedPage(channels: FeedChannel[], param: FeedPageP
   active.forEach((c, i) => (cursors[c.id] = results[i].cursor));
   const videos = results
     .flatMap((r) => r.videos)
-    .filter((v) => new Date(v.publishedAt).getTime() < param.endMs)
+    .filter((v) => new Date(v.publishedAt).getTime() < endMs)
     .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
   const exhausted = channels.every((c) => cursors[c.id]?.done && !cursors[c.id]?.carry.length);
-  return { videos, startMs, endMs: param.endMs, next: exhausted ? null : { endMs: startMs, cursors } };
+  return { videos, startMs, endMs, next: exhausted ? null : { endMs: startMs, cursors } };
 }
 
 // ---------- hooks: YouTube API ----------
@@ -253,10 +255,10 @@ export function useSubscriptionFeed(channels: FeedChannel[]) {
   const key = [...channels.map((c) => c.id)].sort().join(",");
   const since = useMemo(() => new Map(channels.map((c) => [c.id, c.since])), [channels]);
   const query = useInfiniteQuery({
-    // v3: each channel only goes back to when you subscribed to it.
-    queryKey: ["youtube-subscription-feed-v3", key],
+    // v4: the first page's end is "now" at fetch time (v3 froze it at the first load, hiding new uploads).
+    queryKey: ["youtube-subscription-feed-v4", key],
     queryFn: ({ pageParam }) => getSubscriptionFeedPage(channels, pageParam),
-    initialPageParam: { endMs: Date.now() + 60_000, cursors: {} } as FeedPageParam,
+    initialPageParam: { endMs: null, cursors: {} } as FeedPageParam,
     getNextPageParam: (last) => last.next ?? undefined,
     enabled: channels.length > 0,
     staleTime: 5 * 60_000,

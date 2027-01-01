@@ -47,6 +47,8 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   tab: {
+    // In a tight space, truncate labels rather than overflow.
+    flexShrink: 1,
     paddingVertical: spacing[2.5],
     paddingHorizontal: spacing[5],
     borderRadius: radius.full,

@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { FlatList, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { CalendarDays, Repeat, UserRound } from "lucide-react-native";
+import { CalendarDays, Repeat } from "lucide-react-native";
 
 import { BackdropRow } from "@/components/backdrop-card";
 import { MediaRow } from "@/components/media-row";
@@ -139,23 +139,22 @@ export default function HomeScreen() {
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView contentContainerStyle={{ paddingBottom: TAB_BAR_CLEARANCE }} showsVerticalScrollIndicator={false}>
         <View style={styles.topBar}>
-          <SegmentedTabs
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: "movies", label: "Movies" },
-              { value: "tv", label: "TV shows" },
-            ]}
-          />
+          <View style={{ flexShrink: 1 }}>
+            <SegmentedTabs
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: "movies", label: "Movies" },
+                { value: "tv", label: "TV shows" },
+              ]}
+            />
+          </View>
           <View style={styles.topActions}>
             <CircleButton size={48} onPress={() => router.push("/cycle")} accessibilityLabel="Cycle">
               <Repeat size={22} color={colors.foreground} strokeWidth={2.2} />
             </CircleButton>
             <CircleButton size={48} onPress={() => router.push("/releases")} accessibilityLabel="Releases">
               <CalendarDays size={22} color={colors.foreground} strokeWidth={2.2} />
-            </CircleButton>
-            <CircleButton size={48} onPress={() => router.push("/library")} accessibilityLabel="Library">
-              <UserRound size={22} color={colors.foreground} strokeWidth={2.2} />
             </CircleButton>
           </View>
         </View>
@@ -170,6 +169,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: spacing[3],
     paddingHorizontal: spacing[4],
     paddingTop: spacing[3],
     paddingBottom: spacing[1],

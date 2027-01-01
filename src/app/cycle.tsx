@@ -1,55 +1,44 @@
 import { useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
-import Svg, { Circle } from "react-native-svg";
-import { ArrowRight, Database, Film, Mic, Pencil, Repeat, Sparkles, Tv } from "lucide-react-native";
+import { Image } from "expo-image";
+import Animated from "react-native-reanimated";
+import { Database, Pencil, Repeat, Sparkles, Tv } from "lucide-react-native";
 
 import { CycleEditorSheet, ShowPickerSheet } from "@/components/cycle/cycle-sheets";
-import { CycleGraph, stepStates, toneColor } from "@/components/cycle/cycle-graph";
+import { CycleGraph, CycleOverview } from "@/components/cycle/cycle-graph";
+import { UpNext } from "@/components/cycle/up-next";
+import { MediaCardSkeleton } from "@/components/media-card";
 import { Shimmer } from "@/components/shimmer";
 import { Button } from "@/components/ui/button";
+import { SectionHeader } from "@/components/ui/section-header";
 import { ThemedText } from "@/components/ui/themed-text";
 import { colors, fonts, radius, spacing } from "@/constants/theme";
+import { POSTER_MIN_WIDTH, useGrid } from "@/hooks/use-layout";
+import { useRiseIn } from "@/hooks/use-rise-in";
 import { haptics } from "@/lib/haptics";
+import { IMG } from "@/lib/tmdb";
 import { toast } from "@/lib/toast";
 import {
-  STEP_META,
+  stepStates,
   useCycleActions,
   useCycleProgress,
   useCycles,
   useCycleSettings,
   type CycleItem,
-  type StepKind,
 } from "@/lib/cycle";
 
-const STEP_ICON: Record<StepKind, typeof Film> = { movies: Film, show: Tv, standups: Mic };
 const NO_ITEMS: CycleItem[] = [];
 
-function Ring({ pct, done, label }: { pct: number; done: boolean; label: string }) {
-  const size = 72;
-  const stroke = 6;
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
+function LoadingRoad() {
+  const { columns, itemWidth, gap } = useGrid({ minItemWidth: POSTER_MIN_WIDTH, minColumns: 3 });
   return (
-    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
-      <Svg width={size} height={size} style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}>
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke="rgba(251,138,44,0.18)" strokeWidth={stroke} fill="none" />
-        <Circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          stroke={done ? colors.chart4 : colors.primary}
-          strokeWidth={stroke}
-          fill="none"
-          strokeLinecap="round"
-          strokeDasharray={`${c} ${c}`}
-          strokeDashoffset={c - (pct / 100) * c}
-        />
-      </Svg>
-      <ThemedText style={{ fontFamily: fonts.sansBold, fontSize: 17 }}>{Math.round(pct)}%</ThemedText>
-      <ThemedText variant="muted" style={{ fontSize: 9 }}>
-        {label}
-      </ThemedText>
+    <View style={{ paddingHorizontal: spacing[4], gap: spacing[8] }}>
+      <Shimmer style={{ height: 360, borderRadius: radius["2xl"] }} />
+      <View style={{ flexDirection: "row", gap }}>
+        {Array.from({ length: columns }).map((_, i) => (
+          <MediaCardSkeleton key={i} width={itemWidth} />
+        ))}
+      </View>
     </View>
   );
 }
@@ -61,18 +50,30 @@ export default function CycleScreen() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const graphY = useRef(0);
+  const stepY = useRef<Record<string, number>>({});
+  const riseStyle = useRiseIn();
 
   const cycles = cyclesQ.data ?? [];
   const active = cycles.find((c) => c.status === "active") ?? null;
   const past = cycles.filter((c) => c.status === "completed");
   const settings = settingsQ.data;
   const progress = useCycleProgress(active?.items ?? NO_ITEMS);
-  const states = useMemo(() => (active ? stepStates(active.steps, active.items, progress) : {}), [active, progress]);
+  const states = useMemo(() => (active ? stepStates(active.steps, active.items, progress.of) : {}), [active, progress]);
 
   const missingTables = [settingsQ.error, cyclesQ.error].some(
     (e) => e && /does not exist|schema cache|relation/i.test(e.message),
   );
-  const pct = progress.total ? (progress.done / progress.total) * 100 : 0;
+  // Items in step order, so "next" follows the road even after steps are edited.
+  const remaining = useMemo(
+    () =>
+      active
+        ? active.steps.flatMap((s) => active.items.filter((i) => i.stepId === s.id && !progress.of(i.key).done))
+        : [],
+    [active, progress],
+  );
+  const upNext = remaining[0];
+  const loading = settingsQ.isLoading || cyclesQ.isLoading || progress.isLoading;
   const nextNumber = (cycles[0]?.number ?? 0) + 1;
 
   const start = async () => {
@@ -101,152 +102,149 @@ export default function CycleScreen() {
     }
   };
 
+  const scrollToStep = (id: string) =>
+    scroller.current?.scrollTo({ y: graphY.current + (stepY.current[id] ?? 0) - spacing[4], animated: true });
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView ref={scroller} contentContainerStyle={{ paddingBottom: spacing[24] }} showsVerticalScrollIndicator={false}>
-        <Animated.View entering={FadeInDown.duration(450)} style={styles.header}>
+        <Animated.View style={[styles.header, riseStyle]}>
           <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Repeat size={13} color={colors.primary} />
-              <ThemedText variant="eyebrow" style={{ letterSpacing: 2 }}>
-                THE ROTATION
-              </ThemedText>
-            </View>
-            <ThemedText style={styles.title}>
-              Cycle{active ? <ThemedText style={[styles.title, { color: colors.mutedForeground }]}> #{active.number}</ThemedText> : null}
-            </ThemedText>
-            <ThemedText variant="muted" style={{ fontSize: 13 }}>
-              Watch everything so nothing gets neglected.
+            <ThemedText variant="eyebrow">Your roadmap</ThemedText>
+            <ThemedText style={styles.title}>Cycle{active ? ` #${active.number}` : ""}</ThemedText>
+            <ThemedText variant="muted">
+              {active && !loading
+                ? `${progress.done} of ${progress.total} watched`
+                : "Movies, a TV season, stand-up, then around again."}
             </ThemedText>
           </View>
-          {active ? <Ring pct={pct} done={progress.complete} label={`${progress.done}/${progress.total}`} /> : null}
+          <Button
+            variant="secondary"
+            size="icon"
+            disabled={!settings}
+            onPress={() => setPickerOpen(true)}
+            accessibilityLabel={settings?.show ? "Change show" : "Pick show"}
+          >
+            <Tv size={19} color={colors.foreground} />
+          </Button>
+          <Button
+            variant="secondary"
+            size="icon"
+            disabled={!settings}
+            onPress={() => setEditorOpen(true)}
+            accessibilityLabel="Edit cycle"
+          >
+            <Pencil size={18} color={colors.foreground} />
+          </Button>
         </Animated.View>
 
-        {settings ? (
-          <View style={styles.toolbar}>
-            <Button rounded size="sm" variant="secondary" onPress={() => setEditorOpen(true)}>
-              <Pencil size={14} color={colors.foreground} />
-              <ThemedText style={styles.toolbarText}>Edit cycle</ThemedText>
-            </Button>
-            <Button rounded size="sm" variant="secondary" onPress={() => setPickerOpen(true)}>
-              <Tv size={14} color={colors.foreground} />
-              <ThemedText style={styles.toolbarText}>{settings.show ? "Change show" : "Pick show"}</ThemedText>
+        {missingTables ? (
+          <View style={styles.panel}>
+            <Database size={26} color={colors.mutedForeground} />
+            <ThemedText style={styles.panelTitle}>Database not set up yet</ThemedText>
+            <ThemedText variant="muted" style={{ textAlign: "center" }}>
+              Run the cycles migration from the web repo in the Supabase SQL editor.
+            </ThemedText>
+          </View>
+        ) : loading ? (
+          <LoadingRoad />
+        ) : active && settings ? (
+          <>
+            <CycleOverview
+              steps={active.steps}
+              states={states}
+              showTitle={active.items.find((i) => i.kind === "season")?.title ?? null}
+              onSelect={scrollToStep}
+            />
+            <View style={{ marginTop: spacing[6] }}>
+              {upNext ? (
+                <UpNext key={upNext.key} item={upNext} queue={remaining.slice(1, 4)} cycle={active} />
+              ) : progress.complete ? (
+                <View style={styles.panel}>
+                  <ThemedText style={styles.panelTitle}>Cycle complete</ThemedText>
+                  <ThemedText variant="muted" style={{ textAlign: "center" }}>
+                    You watched all {progress.total}. Time for the next round.
+                  </ThemedText>
+                  <Button rounded loading={complete.isPending} onPress={next} style={{ marginTop: spacing[2] }}>
+                    <Sparkles size={17} color={colors.primaryForeground} />
+                    <ThemedText style={styles.primaryText}>Start cycle #{active.number + 1}</ThemedText>
+                  </Button>
+                </View>
+              ) : null}
+            </View>
+            <View
+              style={{ marginTop: spacing[10] }}
+              onLayout={(e) => {
+                graphY.current = e.nativeEvent.layout.y;
+              }}
+            >
+              <CycleGraph
+                key={active.id}
+                cycle={active}
+                settings={settings}
+                progress={progress}
+                states={states}
+                upNextKey={upNext?.key}
+                onPickShow={() => setPickerOpen(true)}
+                onNextCycle={next}
+                advancing={complete.isPending}
+                onStepY={(id, y) => {
+                  stepY.current[id] = y;
+                }}
+              />
+            </View>
+          </>
+        ) : settings && !cyclesQ.error ? (
+          <View style={styles.panel}>
+            <Repeat size={26} color={colors.mutedForeground} />
+            <ThemedText style={styles.panelTitle}>Roll your first cycle</ThemedText>
+            <ThemedText variant="muted" style={{ textAlign: "center" }}>
+              Random unwatched picks, plus{" "}
+              {settings.show ? `season ${settings.next_season} of ${settings.show.title}` : "a TV show you choose"}.
+            </ThemedText>
+            {!settings.show && settings.steps.some((s) => s.kind === "show") ? (
+              <Button rounded variant="secondary" onPress={() => setPickerOpen(true)} style={{ marginTop: spacing[2] }}>
+                Pick show first
+              </Button>
+            ) : null}
+            <Button rounded loading={generate.isPending} onPress={start} style={{ marginTop: spacing[1] }}>
+              <Sparkles size={17} color={colors.primaryForeground} />
+              <ThemedText style={styles.primaryText}>Start cycle #{nextNumber}</ThemedText>
             </Button>
           </View>
+        ) : settingsQ.error || cyclesQ.error ? (
+          <ThemedText style={{ textAlign: "center", color: colors.destructive }}>
+            {(settingsQ.error ?? cyclesQ.error)?.message}
+          </ThemedText>
         ) : null}
-
-        {settings ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
-            {(active?.steps ?? settings.steps).map((s, i) => {
-              const Icon = STEP_ICON[s.kind];
-              const st = states[s.id];
-              const tone = st ? toneColor(st.state) : colors.mutedForeground;
-              return (
-                <View key={s.id} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  {i > 0 ? <ArrowRight size={14} color="rgba(255,255,255,0.25)" /> : null}
-                  <View
-                    style={[
-                      styles.stripChip,
-                      st?.state === "active" && { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-                      st?.state === "done" && { borderColor: "rgba(76,199,106,0.45)", backgroundColor: "rgba(76,199,106,0.1)" },
-                    ]}
-                  >
-                    <Icon size={13} color={st?.state === "upcoming" || !st ? colors.mutedForeground : tone} />
-                    <ThemedText style={{ fontSize: 12, fontFamily: fonts.sansMedium }} numberOfLines={1}>
-                      {s.kind === "show" && settings.show
-                        ? settings.show.title
-                        : `${s.count} ${s.count === 1 ? STEP_META[s.kind].noun : STEP_META[s.kind].plural}`}
-                    </ThemedText>
-                    {st ? (
-                      <ThemedText variant="muted" style={{ fontSize: 11 }}>
-                        {st.done}/{st.total}
-                      </ThemedText>
-                    ) : null}
-                  </View>
-                </View>
-              );
-            })}
-            <ArrowRight size={14} color="rgba(255,255,255,0.25)" />
-            <Repeat size={14} color="rgba(255,255,255,0.35)" />
-          </ScrollView>
-        ) : null}
-
-        <View style={{ marginTop: spacing[6] }}>
-          {missingTables ? (
-            <View style={styles.panel}>
-              <Database size={28} color={colors.primary} />
-              <ThemedText style={styles.panelTitle}>Database not set up yet</ThemedText>
-              <ThemedText variant="muted" style={{ textAlign: "center", fontSize: 13 }}>
-                Run the cycles migration from the web repo in the Supabase SQL editor.
-              </ThemedText>
-            </View>
-          ) : settingsQ.isLoading || cyclesQ.isLoading || progress.isLoading ? (
-            <View style={{ paddingHorizontal: spacing[4], gap: spacing[3] }}>
-              {Array.from({ length: 4 }).map((_, i) => (
-                <Shimmer key={i} style={{ height: 120, borderRadius: radius["2xl"] }} />
-              ))}
-            </View>
-          ) : active && settings ? (
-            <CycleGraph
-              key={active.id}
-              cycle={active}
-              settings={settings}
-              progress={progress}
-              complete={progress.complete}
-              onPickShow={() => setPickerOpen(true)}
-              onNextCycle={next}
-              advancing={complete.isPending}
-            />
-          ) : settings ? (
-            <Animated.View entering={FadeInDown.duration(600)} style={styles.panel}>
-              <View style={styles.emptyIcon}>
-                <Repeat size={30} color={colors.primary} />
-              </View>
-              <ThemedText style={styles.panelTitle}>Roll your first cycle</ThemedText>
-              <ThemedText variant="muted" style={{ textAlign: "center", fontSize: 13 }}>
-                Random unwatched picks, plus{" "}
-                {settings.show ? `season ${settings.next_season} of ${settings.show.title}` : "a TV show you choose"}.
-              </ThemedText>
-              {!settings.show && settings.steps.some((s) => s.kind === "show") ? (
-                <Button rounded variant="secondary" onPress={() => setPickerOpen(true)} style={{ marginTop: spacing[2] }}>
-                  Pick show first
-                </Button>
-              ) : null}
-              <Button rounded loading={generate.isPending} onPress={start} style={{ marginTop: spacing[1] }}>
-                <Sparkles size={16} color={colors.primaryForeground} />
-                <ThemedText style={{ color: colors.primaryForeground, fontFamily: fonts.sansSemibold }}>
-                  Start cycle #{nextNumber}
-                </ThemedText>
-              </Button>
-            </Animated.View>
-          ) : settingsQ.error || cyclesQ.error ? (
-            <ThemedText style={{ textAlign: "center", color: colors.destructive }}>
-              {(settingsQ.error ?? cyclesQ.error)?.message}
-            </ThemedText>
-          ) : null}
-        </View>
 
         {past.length ? (
-          <View style={{ marginTop: spacing[12], paddingHorizontal: spacing[4] }}>
-            <ThemedText style={{ fontFamily: fonts.sansBold, fontSize: 22, marginBottom: spacing[3] }}>
-              Completed cycles
-            </ThemedText>
-            <View style={{ gap: spacing[2] }}>
+          <View style={{ marginTop: spacing[12] }}>
+            <SectionHeader title="Completed cycles" />
+            <View style={{ gap: spacing[3], paddingHorizontal: spacing[4] }}>
               {past.map((c) => {
                 const season = c.items.find((it) => it.kind === "season");
                 return (
-                  <View key={c.id} style={styles.pastRow}>
-                    <ThemedText style={{ fontFamily: fonts.sansBold, fontSize: 26, color: colors.mutedForeground }}>
-                      #{c.number}
-                    </ThemedText>
-                    <View style={{ flex: 1 }}>
-                      <ThemedText numberOfLines={1} style={{ fontSize: 14 }}>
+                  <View key={c.id} style={styles.past}>
+                    <View style={{ flexDirection: "row", gap: spacing[1.5] }}>
+                      {c.items.slice(0, 6).map((it) => (
+                        <View key={it.key} style={styles.pastPoster}>
+                          {it.poster ? (
+                            <Image
+                              source={{ uri: IMG(it.poster, "w154") ?? "" }}
+                              style={StyleSheet.absoluteFill}
+                              contentFit="cover"
+                            />
+                          ) : null}
+                        </View>
+                      ))}
+                    </View>
+                    <View>
+                      <ThemedText style={styles.pastTitle}>Cycle #{c.number}</ThemedText>
+                      <ThemedText variant="muted" numberOfLines={1}>
                         {c.items.filter((it) => it.kind === "movie").length} movies
-                        {season ? ` · ${season.title} S${season.seasonNumber}` : ""}
-                      </ThemedText>
-                      <ThemedText variant="muted" style={{ fontSize: 12 }}>
-                        {new Date(c.created_at).toLocaleDateString()} →{" "}
-                        {c.completed_at ? new Date(c.completed_at).toLocaleDateString() : "—"}
+                        {season ? ` • ${season.title} S${season.seasonNumber}` : ""}
+                        {c.completed_at ? ` • ${new Date(c.completed_at).toLocaleDateString()}` : ""}
                       </ThemedText>
                     </View>
                   </View>
@@ -271,54 +269,31 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "flex-end",
-    gap: spacing[3],
+    gap: spacing[2],
     paddingHorizontal: spacing[4],
-    paddingTop: spacing[2],
+    marginTop: spacing[2],
+    marginBottom: spacing[5],
   },
-  title: { fontFamily: fonts.sansBold, fontSize: 40, lineHeight: 46 },
-  toolbar: { flexDirection: "row", gap: spacing[2], paddingHorizontal: spacing[4], marginTop: spacing[4] },
-  toolbarText: { fontSize: 13, fontFamily: fonts.sansMedium },
-  strip: { gap: 6, alignItems: "center", paddingHorizontal: spacing[4], paddingTop: spacing[4] },
-  stripChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: spacing[3],
-    paddingVertical: 6,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    maxWidth: 220,
-  },
+  title: { fontSize: 30, lineHeight: 36, fontFamily: fonts.sansBold },
   panel: {
     marginHorizontal: spacing[4],
     alignItems: "center",
     gap: spacing[2],
-    padding: spacing[6],
+    paddingVertical: spacing[12],
+    paddingHorizontal: spacing[6],
     borderRadius: radius["2xl"],
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   panelTitle: { fontFamily: fonts.sansBold, fontSize: 24, textAlign: "center" },
-  emptyIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    borderWidth: 1.5,
-    borderStyle: "dashed",
-    borderColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: spacing[2],
+  primaryText: { fontFamily: fonts.sansSemibold, fontSize: 15, color: colors.primaryForeground },
+  past: { gap: spacing[3], padding: spacing[4], borderRadius: radius["2xl"], backgroundColor: colors.surface },
+  pastPoster: {
+    flex: 1,
+    maxWidth: 56,
+    aspectRatio: 2 / 3,
+    borderRadius: radius.sm,
+    overflow: "hidden",
+    backgroundColor: colors.card,
   },
-  pastRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing[3],
-    padding: spacing[3],
-    borderRadius: radius.xl,
-    backgroundColor: colors.surface,
-  },
+  pastTitle: { fontFamily: fonts.sansBold, fontSize: 19 },
 });

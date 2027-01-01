@@ -175,6 +175,43 @@ export function useCycleProgress(items: CycleItem[]) {
   }, [tracker, items]);
 }
 
+export type StepProgress = {
+  state: "done" | "active" | "upcoming";
+  done: number;
+  total: number;
+  /** 0–1, counting part-watched seasons by episode */
+  fraction: number;
+};
+
+/** Per-step progress; the active step is the first one with something left to watch. */
+export function stepStates(
+  steps: CycleStep[],
+  items: CycleItem[],
+  of: (key: string) => ItemProgress,
+): Record<string, StepProgress> {
+  const out: Record<string, StepProgress> = {};
+  let activeFound = false;
+  for (const step of steps) {
+    const own = items.filter((i) => i.stepId === step.id).map((i) => of(i.key));
+    const done = own.filter((p) => p.done).length;
+    let state: StepProgress["state"] = "upcoming";
+    if (own.length && done === own.length) state = "done";
+    else if (own.length && !activeFound) {
+      state = "active";
+      activeFound = true;
+    }
+    out[step.id] = {
+      state,
+      done,
+      total: own.length || (step.kind === "show" ? step.count : 0),
+      fraction: own.length
+        ? own.reduce((sum, p) => sum + (p.total ? p.watched / p.total : 0), 0) / own.length
+        : 0,
+    };
+  }
+  return out;
+}
+
 // ---------- generation ----------
 
 function shuffle<T>(arr: T[]): T[] {
